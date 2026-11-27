@@ -21,6 +21,8 @@ name: Release
 # Variablen (kein Geheimnis):
 #   APK_CERT_SHA256                                               erwarteter Zertifikat-Fingerabdruck (empfohlen)
 #   DS_SERVER_LOCK                                                "true": die FCM-App wechselt den Server nie (sonst nur ein Vorschlag)
+#   PUBLISH_FCM_APK                                               "true": die FCM-APK kommt auch ans Release (öffentlich!), damit sich
+#                                                                 die FCM-App selbst aktualisieren kann; sonst nur als Artefakt
 #
 # Das Release enthält nur die Standard-Variante (foss, ohne Google-Dienste). Die FCM-Variante hängt am eigenen
 # Firebase-Projekt, nützt anderen also nichts: Sie entsteht nur, wenn GOOGLE_SERVICES_JSON gesetzt ist, und bleibt ein
@@ -102,6 +104,7 @@ jobs:
     timeout-minutes: 45
     outputs:
       fingerprint: ${{ steps.pruefsumme.outputs.fingerprint }}
+      fcm: ${{ steps.fcm.outputs.gebaut }}
     env:
       VERSION: ${{ needs.pruefen.outputs.version }}
     steps:
@@ -242,10 +245,24 @@ jobs:
         with:
           name: apk-foss
           path: release
+      # Nur auf ausdrücklichen Wunsch (Variable PUBLISH_FCM_APK=true): Die FCM-APK enthält die Firebase-Zugangsdaten des
+      # eigenen Projekts und die voreingestellte Serveradresse; am Release ist sie für alle lesbar. Dafür kann sich die
+      # FCM-App dann selbst aktualisieren (Profil → App-Update).
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: vars.PUBLISH_FCM_APK == 'true' && needs.apk.outputs.fcm == 'true'
+        with:
+          name: apk-fcm
+          path: release-fcm
       - name: Release anlegen
         run: |
           set -eu
-          SUMME="$(cut -d' ' -f1 release/SHA256SUMS)"
+          # Die Prüfsumme der Standard-APK steht in der ersten Zeile; die der FCM-APK (falls veröffentlicht) kommt dazu
+          SUMME="$(head -n 1 release/SHA256SUMS | cut -d' ' -f1)"
+          FILES="release/double-sweat-$VERSION.apk release/SHA256SUMS"
+          if [ -f "release-fcm/double-sweat-$VERSION-fcm.apk" ]; then
+            (cd release-fcm && sha256sum "double-sweat-$VERSION-fcm.apk") >> release/SHA256SUMS
+            FILES="release/double-sweat-$VERSION.apk release-fcm/double-sweat-$VERSION-fcm.apk release/SHA256SUMS"
+          fi
           # Die Änderungsliste reicht beim stabilen Release bis zum vorigen stabilen Release (nicht nur bis zur letzten
           # Vorabversion), bei einer Vorabversion bis zum vorigen Tag
           case "$VERSION" in
@@ -262,6 +279,10 @@ jobs:
             echo
             echo "Das ist die Standard-Variante ohne Google-Dienste (Push über UnifiedPush, z. B. ntfy)."
             echo
+            if [ -f "release-fcm/double-sweat-$VERSION-fcm.apk" ]; then
+              echo "Zusätzlich \`double-sweat-$VERSION-fcm.apk\`: die Variante mit Firebase Cloud Messaging, nur für Server, die FCM eingerichtet haben."
+              echo
+            fi
             echo "## Prüfen"
             echo
             echo "- SHA-256 der Datei: \`$SUMME\`"
@@ -276,9 +297,11 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             # Das Release wurde schon im Browser angelegt (dabei entsteht der Tag): Dateien und Text ergänzen.
             # Ein erneuter Lauf ersetzt die Dateien, statt abzubrechen.
-            gh release upload "$TAG" release/double-sweat-"$VERSION".apk release/SHA256SUMS --clobber
+            # shellcheck disable=SC2086
+            gh release upload "$TAG" $FILES --clobber
             gh release edit "$TAG" --title "Double Sweat $VERSION" --notes-file notes.md --prerelease="$PRE"
           else
-            gh release create "$TAG" release/double-sweat-"$VERSION".apk release/SHA256SUMS \
+            # shellcheck disable=SC2086
+            gh release create "$TAG" $FILES \
               --verify-tag --title "Double Sweat $VERSION" --notes-file notes.md --prerelease="$PRE"
           fi

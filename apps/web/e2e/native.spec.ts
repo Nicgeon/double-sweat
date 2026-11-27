@@ -314,6 +314,269 @@ test('Server fest eingestellt: keine Eingabe, kein Wechsel, fremde Einladungen z
   expect(problems).toEqual([]);
 });
 
+// ----- App-Update -----
+
+const RELEASES = 'https://api.github.com/repos/Nicgeon/double-sweat/releases*';
+const SHA = 'ab'.repeat(32);
+
+/** Ein Release der GitHub-API, wie die App es liest (Version weit über der echten, damit der Test nicht von ihr abhängt). */
+const release = (tag: string, over: Record<string, unknown> = {}) => {
+  const v = tag.slice(1);
+  const base = `https://github.com/Nicgeon/double-sweat/releases/download/${tag}`;
+  return {
+    tag_name: tag,
+    draft: false,
+    prerelease: tag.includes('-'),
+    html_url: `https://github.com/Nicgeon/double-sweat/releases/tag/${tag}`,
+    body: '## Installation\n\ntext\n\n## Änderungen\n\n- Kamera mit Zoom\n- Update in der App',
+    assets: [
+      {
+        name: `double-sweat-${v}.apk`,
+        size: 5_000_000,
+        browser_download_url: `${base}/double-sweat-${v}.apk`,
+        digest: `sha256:${SHA}`,
+      },
+      { name: 'SHA256SUMS', size: 90, browser_download_url: `${base}/SHA256SUMS` },
+    ],
+    ...over,
+  };
+};
+
+/** Spielt GitHub und das Update-Plugin vor; gibt zurück, wie oft GitHub gefragt wurde. */
+async function fakeUpdate(
+  page: Page,
+  releases: unknown[],
+  fake: Record<string, unknown> = {},
+  status = 200,
+) {
+  const hits = { n: 0 };
+  await page.route(RELEASES, (route) => {
+    hits.n += 1;
+    return route.fulfill({
+      status,
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify(releases),
+    });
+  });
+  await page.addInitScript(
+    (f) => Object.assign(window, { __dsUpdateFake: { version: '0.3.0-rc.2', ...f } }),
+    fake,
+  );
+  return hits;
+}
+
+const updateState = (page: Page) =>
+  page.evaluate(
+    () => (window as unknown as { __dsUpdateFake: Record<string, unknown> }).__dsUpdateFake,
+  );
+
+async function openUpdatePage(page: Page) {
+  await page
+    .getByRole('navigation')
+    .getByRole('link', { name: /Profil/ })
+    .click();
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: /^App-Update/ })
+    .click();
+  await expect(page.getByRole('heading', { name: 'App-Update', level: 1 })).toBeVisible();
+}
+
+test('App-Update: neue Version finden, laden mit Fortschritt, dem Installer übergeben', async ({
+  browser,
+}) => {
+  const { page, problems } = await appPage(browser);
+  await fakeUpdate(page, [release('v99.0.0'), release('v0.2.0')]);
+  await registerInApp(page);
+  await openUpdatePage(page);
+
+  await expect(page.getByText('Installiert: Version 0.3.0-rc.2')).toBeVisible();
+  const card = page.getByRole('region', { name: 'Version 99.0.0 ist verfügbar' });
+  await expect(card).toBeVisible();
+  // Die Änderungen stammen aus dem Text des Releases
+  await expect(card.getByText('Kamera mit Zoom')).toBeVisible();
+  await expect(card.getByText('Update in der App')).toBeVisible();
+  await expect(card.getByText('Vorabversion')).toHaveCount(0);
+  // Die Datenschutz-Angabe nennt, wohin gefragt wird
+  await expect(
+    page.getByText(/fragt GitHub nach den Releases von Nicgeon\/double-sweat/),
+  ).toBeVisible();
+
+  await card.getByRole('button', { name: /Herunterladen und installieren/ }).click();
+  await expect(page.getByText('Android fragt jetzt nach der Bestätigung')).toBeVisible();
+  const state = await updateState(page);
+  expect(state.installs).toBe(1);
+  // Das Plugin bekommt Adresse, Dateiname und die Prüfsumme von GitHub (nicht mehr)
+  expect(state.downloads).toEqual([
+    {
+      url: 'https://github.com/Nicgeon/double-sweat/releases/download/v99.0.0/double-sweat-99.0.0.apk',
+      name: 'double-sweat-99.0.0.apk',
+      sha256: SHA,
+      sumsUrl: 'https://github.com/Nicgeon/double-sweat/releases/download/v99.0.0/SHA256SUMS',
+    },
+  ]);
+
+  // Die Liste im Profil und das Abzeichen am Tab zeigen die neue Version
+  await page.getByRole('link', { name: 'Zurück' }).first().click();
+  await expect(page.getByRole('main').getByRole('link', { name: /^App-Update/ })).toContainText(
+    'Version 99.0.0 verfügbar',
+  );
+  await expect(page.getByRole('navigation').getByRole('link', { name: /Profil/ })).toContainText(
+    /Neu:\s*1/,
+  );
+  expect(problems).toEqual([]);
+});
+
+test('App-Update: aktuell, dann findet die Vorabversion erst mit dem Schalter', async ({
+  browser,
+}) => {
+  const { page, problems } = await appPage(browser);
+  const hits = await fakeUpdate(page, [release('v99.0.0-rc.1'), release('v0.2.0')]);
+  await registerInApp(page);
+  await openUpdatePage(page);
+  // Vorabversionen sind aus (die installierte ist selbst eine Vorabversion → standardmäßig an); darum erst aus
+  const beta = page.getByRole('switch', { name: 'Auch Vorabversionen' });
+  await expect(beta).toHaveAttribute('aria-checked', 'true');
+  await expect(
+    page.getByRole('region', { name: 'Version 99.0.0-rc.1 ist verfügbar' }),
+  ).toBeVisible();
+  await expect(page.getByText('Vorabversion zum Testen')).toBeVisible();
+
+  await beta.click();
+  await expect(beta).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByText('Die App ist aktuell.')).toBeVisible();
+  await expect(page.getByRole('region', { name: /ist verfügbar/ })).toHaveCount(0);
+  // Die Wahl bleibt nach dem Neuladen
+  await page.reload();
+  await expect(page.getByRole('switch', { name: 'Auch Vorabversionen' })).toHaveAttribute(
+    'aria-checked',
+    'false',
+  );
+  expect(hits.n).toBeGreaterThanOrEqual(2);
+  expect(problems).toEqual([]);
+});
+
+test('App-Update: ohne Erlaubnis führt die Seite zu den Einstellungen und danach zur Installation', async ({
+  browser,
+}) => {
+  const { page, problems } = await appPage(browser);
+  await fakeUpdate(page, [release('v99.0.0')], { canInstall: false });
+  await registerInApp(page);
+  await openUpdatePage(page);
+  await page.getByRole('button', { name: /Herunterladen und installieren/ }).click();
+  await expect(page.getByText('Installation erlauben')).toBeVisible();
+  expect((await updateState(page)).installs ?? 0).toBe(0);
+  await page.getByRole('button', { name: 'Einstellungen öffnen' }).click();
+  expect((await updateState(page)).settings).toBe(1);
+  // Die Person erlaubt es in Android und kommt zurück
+  await page.evaluate(() =>
+    Object.assign((window as unknown as { __dsUpdateFake: object }).__dsUpdateFake, {
+      canInstall: true,
+    }),
+  );
+  await page.getByRole('button', { name: 'Jetzt installieren' }).click();
+  await expect(page.getByText('Android fragt jetzt nach der Bestätigung')).toBeVisible();
+  expect((await updateState(page)).installs).toBe(1);
+  // Erneut anstoßen geht (etwa nach "Abbrechen" im Android-Fenster)
+  await page.getByRole('button', { name: 'Noch einmal installieren' }).click();
+  await expect.poll(async () => (await updateState(page)).installs).toBe(2);
+  expect(problems).toEqual([]);
+});
+
+test('App-Update: ein Fehler beim Laden wird erklärt, installiert wird nichts', async ({
+  browser,
+}) => {
+  const { page, problems } = await appPage(browser);
+  await fakeUpdate(page, [release('v99.0.0')], { failWith: 'wrong_signer' });
+  await registerInApp(page);
+  await openUpdatePage(page);
+  await page.getByRole('button', { name: /Herunterladen und installieren/ }).click();
+  await expect(page.getByRole('alert')).toContainText('mit einem anderen Schlüssel signiert');
+  expect((await updateState(page)).installs ?? 0).toBe(0);
+  // Noch einmal versuchen geht
+  await expect(page.getByRole('button', { name: /Herunterladen und installieren/ })).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('App-Update: Variante ohne Datei im Release verweist auf die Release-Seite', async ({
+  browser,
+}) => {
+  const { page, problems } = await appPage(browser);
+  await fakeUpdate(page, [release('v99.0.0')], { flavor: 'fcm' });
+  await registerInApp(page);
+  await openUpdatePage(page);
+  await expect(page.getByText('Selbst installieren')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Herunterladen und installieren/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Release auf GitHub ansehen' })).toHaveAttribute(
+    'href',
+    'https://github.com/Nicgeon/double-sweat/releases/tag/v99.0.0',
+  );
+  expect(problems).toEqual([]);
+});
+
+test('App-Update: GitHub antwortet nicht, die Seite sagt es und lässt sich wiederholen', async ({
+  browser,
+}) => {
+  const { page } = await appPage(browser);
+  await fakeUpdate(page, [], {}, 500);
+  await registerInApp(page);
+  await openUpdatePage(page);
+  await expect(page.getByRole('alert')).toContainText('Die Suche nach Updates hat nicht geklappt');
+  await expect(page.getByRole('button', { name: 'Nach Updates suchen' })).toBeVisible();
+});
+
+test('App-Update: der Test-Build (Debug) fragt GitHub nicht und sagt, dass er sich nicht aktualisiert', async ({
+  browser,
+}) => {
+  const { page, problems } = await appPage(browser);
+  const hits = await fakeUpdate(page, [release('v99.0.0')], { supported: false });
+  await registerInApp(page);
+  await openUpdatePage(page);
+  await expect(page.getByText('In diesem Test-Build gibt es kein Update')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Nach Updates suchen' })).toHaveCount(0);
+  expect(hits.n).toBe(0);
+  expect(problems).toEqual([]);
+});
+
+test('App-Update: automatische Suche ist abschaltbar, die Wahl bleibt', async ({ browser }) => {
+  const { page, problems } = await appPage(browser);
+  const hits = await fakeUpdate(page, [release('v0.2.0')]);
+  await registerInApp(page);
+  await openUpdatePage(page);
+  const auto = page.getByRole('switch', { name: 'Automatisch suchen' });
+  await expect(auto).toHaveAttribute('aria-checked', 'true');
+  await auto.click();
+  await expect(auto).toHaveAttribute('aria-checked', 'false');
+  await page.reload();
+  await expect(page.getByRole('switch', { name: 'Automatisch suchen' })).toHaveAttribute(
+    'aria-checked',
+    'false',
+  );
+  // Ohne die automatische Suche fragt der Start nichts; nur der Besuch der Seite und "Nach Updates suchen" tun es
+  const before = hits.n;
+  await page.getByRole('link', { name: 'Zurück' }).first().click();
+  await page.waitForTimeout(3500);
+  expect(hits.n).toBe(before);
+  expect(problems).toEqual([]);
+});
+
+test('Englisch: App-Update ist übersetzt', async ({ browser }) => {
+  const { page, problems } = await appPage(browser);
+  await fakeUpdate(page, [release('v99.0.0')]);
+  await registerInApp(page);
+  // Die Sprache steht unter Darstellung (am Konto gespeichert, auch nach dem Neuladen)
+  await page.goto('/profile/appearance');
+  await page.getByRole('radio', { name: 'English' }).click();
+  await expect(page.getByRole('heading', { name: 'Appearance', level: 1 })).toBeVisible();
+  await page.goto('/profile/update');
+  await expect(page.getByRole('heading', { name: 'App update', level: 1 })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Version 99.0.0 is available' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Download and install/ })).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Check automatically' })).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
 test('Zurück-Knopf: erst Fenster zu, dann Unterseite zurück, Tab-Wurzel zu „Heute“, dort beenden', async ({
   browser,
 }) => {

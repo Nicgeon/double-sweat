@@ -518,6 +518,62 @@ export const de = {
   'health.dismiss': 'Ausblenden',
   'health.more_one': '+{n} weiteres Training heute',
   'health.more_other': '+{n} weitere Trainings heute',
+  'update.title': 'App-Update',
+  'update.capCurrent': 'Version {version}',
+  'update.capAvailable': 'Version {version} verfügbar',
+  'update.browserOnly':
+    'Updates gibt es nur in der Android-App. Die Web-App ist immer so aktuell wie der Server.',
+  'update.unsupported':
+    'In diesem Test-Build gibt es kein Update. Die Version aus dem Release lässt sich so aktualisieren.',
+  'update.installed': 'Installiert: Version {version}',
+  'update.checkNow': 'Nach Updates suchen',
+  'update.checking': 'Suche …',
+  'update.upToDate': 'Die App ist aktuell.',
+  'update.checkedAt': 'Zuletzt geprüft: {time}.',
+  'update.available': 'Version {version} ist verfügbar',
+  'update.prerelease': 'Vorabversion zum Testen',
+  'update.changes': 'Änderungen',
+  'update.download': 'Herunterladen und installieren',
+  'update.downloading': 'Lade …',
+  'update.cancel': 'Abbrechen',
+  'update.installNow': 'Jetzt installieren',
+  'update.installAgain': 'Noch einmal installieren',
+  'update.installing':
+    'Android fragt jetzt nach der Bestätigung. Danach startet die App mit der neuen Version.',
+  'update.permissionTitle': 'Installation erlauben',
+  'update.permissionBody':
+    'Android lässt nur Apps Updates installieren, die es dürfen. Erlaube das Double Sweat einmalig in den Einstellungen, komm zurück und tippe auf "Jetzt installieren".',
+  'update.openSettings': 'Einstellungen öffnen',
+  'update.manualTitle': 'Selbst installieren',
+  'update.manualBody':
+    'Zu dieser App-Variante gibt es im Release keine Datei zum direkten Installieren. Öffne das Release und lade die Datei dort.',
+  'update.openRelease': 'Release auf GitHub ansehen',
+  'update.auto': 'Automatisch suchen',
+  'update.autoHint': 'Beim Start der App, höchstens einmal am Tag.',
+  'update.beta': 'Auch Vorabversionen',
+  'update.betaHint': 'Zum Testen neuer Funktionen. Sie können Fehler haben.',
+  'update.privacy':
+    'Die Suche fragt GitHub nach den Releases von {repo}. GitHub sieht dabei deine IP-Adresse; die App sendet sonst nichts, und dein Double-Sweat-Server ist nicht beteiligt.',
+  'update.err.check':
+    'Die Suche nach Updates hat nicht geklappt. Prüfe die Verbindung und versuche es später noch einmal.',
+  'update.err.source':
+    'Für diese App ist keine GitHub-Adresse hinterlegt, bei der sich nach Updates suchen lässt.',
+  'update.err.network':
+    'Der Download ist fehlgeschlagen. Prüfe die Verbindung und versuche es noch einmal.',
+  'update.err.checksum':
+    'Die Prüfsumme der Datei stimmt nicht. Sie wurde verworfen, nichts wurde installiert.',
+  'update.err.no_checksum': 'Zu diesem Update gibt es keine Prüfsumme. Es wird nicht installiert.',
+  'update.err.wrong_signer':
+    'Das Update ist mit einem anderen Schlüssel signiert als diese App. Es wurde nicht installiert.',
+  'update.err.wrong_package':
+    'Das Update gehört zu einer anderen App-Variante. Es wurde nicht installiert.',
+  'update.err.downgrade':
+    'Das Update ist älter als die installierte Version. Es wurde nicht installiert.',
+  'update.err.invalid_apk': 'Die geladene Datei ist keine gültige App. Sie wurde verworfen.',
+  'update.err.too_large': 'Die Datei ist größer als erwartet. Sie wurde verworfen.',
+  'update.err.no_installer': 'Auf diesem Gerät gibt es keinen Installer für Apps.',
+  'update.err.storage': 'Die Datei lässt sich nicht speichern. Ist noch Platz auf dem Gerät?',
+  'update.err.other': 'Das Update ließ sich nicht laden oder installieren.',
   // Profil
   'profile.capAccount': 'Name, E-Mail, Passwort, Zeitzone',
   'profile.capReminderOn': 'Erinnerung um {time} Uhr',

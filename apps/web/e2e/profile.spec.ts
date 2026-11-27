@@ -186,3 +186,20 @@ test('Health Connect gibt es nur in der Android-App: im Browser keine Zeile, die
   await expect(page.getByRole('switch')).toHaveCount(0);
   expect(problems).toEqual([]);
 });
+
+test('App-Update gibt es nur in der Android-App: im Browser keine Zeile, die Seite erklärt es', async ({
+  browser,
+}, testInfo) => {
+  const { annaEmail } = await makeCouple();
+  const { page, problems } = await newUserContext(browser, testInfo);
+  await loginViaUi(page, annaEmail);
+  await page.goto('/profile');
+  await expect(page.getByRole('heading', { name: 'Profil', level: 1 })).toBeVisible();
+  await expect(page.getByRole('link', { name: /App-Update/ })).toHaveCount(0);
+  await page.goto('/profile/update');
+  await expect(page.getByRole('heading', { name: 'App-Update', level: 1 })).toBeVisible();
+  await expect(page.getByText('Updates gibt es nur in der Android-App.')).toBeVisible();
+  await expect(page.getByRole('switch')).toHaveCount(0);
+  // Der Browser fragt GitHub nie nach Updates
+  expect(problems).toEqual([]);
+});

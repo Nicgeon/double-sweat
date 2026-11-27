@@ -512,6 +512,59 @@ export const en: Record<MessageKey, string> = {
   'health.dismiss': 'Hide',
   'health.more_one': '+{n} more workout today',
   'health.more_other': '+{n} more workouts today',
+  'update.title': 'App update',
+  'update.capCurrent': 'Version {version}',
+  'update.capAvailable': 'Version {version} available',
+  'update.browserOnly':
+    'Updates exist only in the Android app. The web app is always as current as the server.',
+  'update.unsupported':
+    'There is no update in this test build. The version from the release can update itself.',
+  'update.installed': 'Installed: version {version}',
+  'update.checkNow': 'Check for updates',
+  'update.checking': 'Checking …',
+  'update.upToDate': 'The app is up to date.',
+  'update.checkedAt': 'Last checked: {time}.',
+  'update.available': 'Version {version} is available',
+  'update.prerelease': 'Pre-release for testing',
+  'update.changes': 'Changes',
+  'update.download': 'Download and install',
+  'update.downloading': 'Downloading …',
+  'update.cancel': 'Cancel',
+  'update.installNow': 'Install now',
+  'update.installAgain': 'Install again',
+  'update.installing':
+    'Android now asks for confirmation. After that the app starts with the new version.',
+  'update.permissionTitle': 'Allow installation',
+  'update.permissionBody':
+    'Android only lets apps install updates that are allowed to. Allow Double Sweat once in the settings, come back and tap "Install now".',
+  'update.openSettings': 'Open settings',
+  'update.manualTitle': 'Install it yourself',
+  'update.manualBody':
+    'The release has no file for this app variant that can be installed directly. Open the release and download the file there.',
+  'update.openRelease': 'View release on GitHub',
+  'update.auto': 'Check automatically',
+  'update.autoHint': 'When the app starts, at most once a day.',
+  'update.beta': 'Include pre-releases',
+  'update.betaHint': 'For trying new features. They may have bugs.',
+  'update.privacy':
+    'The check asks GitHub for the releases of {repo}. GitHub sees your IP address while doing so; the app sends nothing else, and your Double Sweat server is not involved.',
+  'update.err.check':
+    'Checking for updates did not work. Check the connection and try again later.',
+  'update.err.source': 'This app has no GitHub address to check for updates.',
+  'update.err.network': 'The download failed. Check the connection and try again.',
+  'update.err.checksum':
+    'The checksum of the file does not match. It was discarded, nothing was installed.',
+  'update.err.no_checksum': 'There is no checksum for this update. It will not be installed.',
+  'update.err.wrong_signer':
+    'The update is signed with a different key than this app. It was not installed.',
+  'update.err.wrong_package':
+    'The update belongs to a different app variant. It was not installed.',
+  'update.err.downgrade': 'The update is older than the installed version. It was not installed.',
+  'update.err.invalid_apk': 'The downloaded file is not a valid app. It was discarded.',
+  'update.err.too_large': 'The file is larger than expected. It was discarded.',
+  'update.err.no_installer': 'This device has no installer for apps.',
+  'update.err.storage': 'The file cannot be saved. Is there space left on the device?',
+  'update.err.other': 'The update could not be downloaded or installed.',
   // Profile
   'profile.capAccount': 'Name, email, password, time zone',
   'profile.capReminderOn': 'Reminder at {time}',

@@ -10,6 +10,7 @@ import app.doublesweat.mobile.health.HealthRationale
 import app.doublesweat.mobile.push.FcmPlugin
 import app.doublesweat.mobile.push.UnifiedPushPlugin
 import app.doublesweat.mobile.securestore.SecureStorePlugin
+import app.doublesweat.mobile.update.AppUpdatePlugin
 import app.doublesweat.mobile.widget.WidgetPlugin
 import com.getcapacitor.BridgeActivity
 
@@ -20,6 +21,7 @@ class MainActivity : BridgeActivity() {
         registerPlugin(UnifiedPushPlugin::class.java)
         registerPlugin(WidgetPlugin::class.java)
         registerPlugin(HealthConnectPlugin::class.java)
+        registerPlugin(AppUpdatePlugin::class.java)
         registerPlugin(FcmPlugin::class.java) // je nach Build echt (fcm) oder nur eine Attrappe (foss)
         routeHealthRationale(intent)
         super.onCreate(savedInstanceState)

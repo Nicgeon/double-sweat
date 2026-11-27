@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Health Connect: nur lesen, nur Trainingseinheiten (Art, Dauer, Startzeit), nur wenn man es in der App einschaltet -->
     <uses-permission android:name="android.permission.health.READ_EXERCISE" />
+    <!-- In-App-Update: die geladene APK dem Installer von Android übergeben (die Person erlaubt es einmal in den Einstellungen
+         "Unbekannte Apps installieren" und bestätigt jede Installation) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.front" android:required="false" />
 

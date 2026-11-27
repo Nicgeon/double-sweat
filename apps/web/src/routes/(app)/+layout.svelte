@@ -11,6 +11,7 @@
   import { NATIVE } from '#lib/native/flag.ts';
   import { session } from '#lib/state/session.svelte.ts';
   import { todayStore } from '#lib/state/today.svelte.ts';
+  import { updateStore } from '#lib/state/update.svelte.ts';
   import { syncPush } from '#lib/util/push.ts';
 
   let { children } = $props();
@@ -38,7 +39,12 @@
       }
     };
     document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
+    // App: nach einer neuen Version sehen (höchstens einmal am Tag, abschaltbar unter Profil → App-Update)
+    const stopUpdateCheck = updateStore.autoCheck();
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      stopUpdateCheck();
+    };
   });
   // App: hat der UnifiedPush-Verteiler den Endpunkt gewechselt, dem Server den neuen melden
   $effect(() => {
@@ -49,7 +55,7 @@
     { id: 'today', label: t('nav.today'), icon: 'house', href: '/' },
     { id: 'history', label: t('nav.history'), icon: 'history', href: '/history' },
     { id: 'deal', label: t('nav.deal'), icon: 'target', href: '/deal', badge: todayStore.openCount || undefined },
-    { id: 'profile', label: t('nav.profile'), icon: 'user', href: '/profile' },
+    { id: 'profile', label: t('nav.profile'), icon: 'user', href: '/profile', badge: updateStore.hasUpdate ? 1 : undefined },
   ]);
   // Seitenleiste (Desktop): Check-in oben als große Schaltfläche, das Postfach unten
   const sideItems: NavItem[] = $derived([

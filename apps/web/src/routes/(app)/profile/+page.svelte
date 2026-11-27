@@ -10,6 +10,7 @@
   import { colorName } from '#lib/state/colors.ts';
   import { healthStore } from '#lib/state/health.svelte.ts';
   import { session } from '#lib/state/session.svelte.ts';
+  import { updateStore } from '#lib/state/update.svelte.ts';
   import { theme } from '#lib/state/theme.svelte.ts';
   import { APP_VERSION, LICENSE_NAME, SOURCE_URL } from '#lib/util/source.ts';
 
@@ -55,6 +56,9 @@
       <LinkRow href="/notifications/settings?from=profile" icon="bell" title={t('more.pushCard')} caption={notificationsCaption} />
       {#if NATIVE}
         <LinkRow href="/profile/health" icon="heart-pulse" title={t('health.title')} caption={healthStore.enabled ? t('health.capOn') : t('health.capOff')} />
+      {/if}
+      {#if NATIVE}
+        <LinkRow href="/profile/update" icon="refresh-cw" title={t('update.title')} caption={updateStore.hasUpdate ? t('update.capAvailable', { version: updateStore.latest ?? '' }) : t('update.capCurrent', { version: APP_VERSION })} />
       {/if}
       <LinkRow href="/profile/appearance" icon="sun" title={t('more.appearance')} caption={lookCaption} />
       <LinkRow href="/profile/team" icon="users" title={t('more.teamCard')} caption={teamCaption} />

@@ -1,4 +1,4 @@
-import { registerPlugin } from '@capacitor/core';
+import { type PluginListenerHandle, registerPlugin } from '@capacitor/core';
 
 /** Verschlüsselter Schlüssel-Wert-Speicher (Android Keystore). Im Browser (nur Tests) localStorage. */
 export interface SecureStorePlugin {
@@ -93,4 +93,44 @@ export interface HealthConnectPlugin {
 
 export const HealthConnect = registerPlugin<HealthConnectPlugin>('HealthConnect', {
   web: () => import('./health.web.ts').then((m) => new m.HealthConnectWeb()),
+});
+
+/** Angaben der installierten App zum Update. */
+export interface AppUpdateInfo {
+  /** Nein im Debug-Build (anderes Paket als das Release) und im Browser */
+  supported: boolean;
+  /** Versionsname der installierten App ("0.3.0") */
+  version: string;
+  /** Welche Variante: "foss" oder "fcm" (bestimmt, welche Release-Datei passt) */
+  flavor: string;
+  /** Darf die App Pakete installieren (Einstellung "Unbekannte Apps installieren")? */
+  canInstall: boolean;
+}
+
+/**
+ * Update der App (Kotlin): lädt die APK eines GitHub-Releases, prüft Prüfsumme, Paket und Signatur und übergibt sie dem
+ * Installer von Android. Was es Neues gibt, fragt die Oberfläche selbst bei GitHub ab. Fehler kommen mit einem `code`
+ * (checksum, wrong_signer, network, …), den die Oberfläche erklärt.
+ */
+export interface AppUpdatePlugin {
+  info(): Promise<AppUpdateInfo>;
+  download(options: {
+    url: string;
+    /** Dateiname im Release, wie ihn der Workflow vergibt */
+    name: string;
+    /** SHA-256 aus den Angaben von GitHub; fehlt sie, gilt `sumsUrl` */
+    sha256?: string;
+    sumsUrl?: string;
+  }): Promise<{ bytes: number; sha256: string }>;
+  cancel(): Promise<void>;
+  install(): Promise<{ started: boolean; needsPermission: boolean }>;
+  openInstallSettings(): Promise<void>;
+  addListener(
+    event: 'progress',
+    listener: (progress: { bytes: number; total: number }) => void,
+  ): Promise<PluginListenerHandle>;
+}
+
+export const AppUpdate = registerPlugin<AppUpdatePlugin>('AppUpdate', {
+  web: () => import('./app-update.web.ts').then((m) => new m.AppUpdateWeb()),
 });
