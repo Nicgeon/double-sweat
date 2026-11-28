@@ -16,7 +16,7 @@ import { addWeeks, firstScoredWeek, type LocalDate, weekStartAt } from '../../do
 export { firstScoredWeek };
 
 import { newId } from '../../util/ids.js';
-import { betForUserWeek } from '../bets/service.js';
+import { betConfirmedForWeek, betForUserWeek } from '../bets/service.js';
 import { goalForWeek } from '../goals/service.js';
 import { currentTimezone } from '../me/timezone.js';
 import { rewardForWeek } from '../rewards/service.js';
@@ -54,8 +54,10 @@ function settleWeek(
         .where(and(eq(weekResults.userId, user.id), eq(weekResults.weekStart, weekStart)))
         .get();
       if (existing) return null;
-      // Der Einsatz ist Pflicht: Wer für diese Woche keinen hat, wird nicht gewertet (es entsteht auch keine
-      // Zeile). Ab der ersten vollen Woche fragt die App danach, bevor man weiterkommt.
+      // Der Einsatz ist Pflicht und gilt jede Woche neu: Wer ihn für diese Woche nicht bestätigt hat (neu festgelegt oder
+      // wiederholt), wird nicht gewertet (es entsteht auch keine Zeile). Ab der ersten vollen Woche fragt die App
+      // danach, bevor man weiterkommt.
+      if (!betConfirmedForWeek(tx, user.id, weekStart)) return null;
       const ownBet = betForUserWeek(tx, user.id, weekStart);
       if (ownBet === null) return null;
 

@@ -192,6 +192,35 @@ describe('Wochenabschluss', () => {
     expect(debtRows(env).map((d) => d.debtor)).toEqual(['Anna', 'Ben']);
   });
 
+  it('der Einsatz gilt jede Woche neu: wer ihn nicht bestätigt, wird in dieser Woche nicht gewertet', async () => {
+    // Anna und Ben bestätigen W1; in W2 bestätigt nur Anna (das alte "Kaffee" von W1 gilt als Text weiter, zählt aber nicht)
+    const { env, anna, ben } = await pair({ bet: 'Kaffee', plan: false });
+    await anna.put('/bets', { text: 'Kaffee', from: W1 });
+    await ben.put('/bets', { text: 'Kaffee', from: W1 });
+    await anna.put('/bets', { text: 'Kaffee', from: W2 });
+    await checkinDays(env, anna, W1, 3);
+    await checkinDays(env, ben, W1, 2);
+    await checkinDays(env, anna, W2, 3);
+    await checkinDays(env, ben, W2, 0);
+    env.clock.set(afterWeek(W2));
+    settleDueWeeks(env.ctx);
+    expect(results(env).map((r) => `${r.name}:${r.week}`)).toEqual([
+      `Anna:${W1}`,
+      `Ben:${W1}`,
+      `Anna:${W2}`,
+    ]);
+    // Bestätigt Ben jetzt W3, wird nur W3 gewertet, W2 nicht rückwirkend; Anna hat W3 nicht bestätigt
+    await ben.put('/bets', { text: 'Kaffee', from: W3 });
+    env.clock.set(afterWeek(W3));
+    settleDueWeeks(env.ctx);
+    expect(results(env).map((r) => `${r.name}:${r.week}`)).toEqual([
+      `Anna:${W1}`,
+      `Ben:${W1}`,
+      `Anna:${W2}`,
+      `Ben:${W3}`,
+    ]);
+  });
+
   it('wertet nur vollständige Teams: verlässt ein Partner das Team, wird nicht abgerechnet', async () => {
     const { env, ben } = await pair();
     expect((await ben.delete('/me', { password: PASSWORD })).status).toBe(200);
@@ -210,7 +239,8 @@ describe('Wochenabschluss', () => {
     const carla = env.client({ ip: '203.0.113.77' });
     await carla.registerWithInvite(code, 'carla@example.org', 'Carla');
     await carla.put('/goals/next', { days: 2 });
-    await carla.put('/bets', { text: 'Pizza' });
+    await carla.put('/bets', { text: 'Pizza' }); // Beitrittswoche
+    await carla.put('/bets', { text: 'Pizza', from: W3 }); // die erste gewertete Woche braucht ihre eigene Bestätigung
     await anna.put('/goals/next', { days: 3 });
     env.clock.set(afterWeek(W2));
     expect(settleDueWeeks(env.ctx)).toEqual([]); // W2 war die Beitrittswoche

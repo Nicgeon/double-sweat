@@ -88,7 +88,7 @@
     <!-- Erst wenn der Stand da ist, steht fest, ob die Person zuerst ihren Einsatz festlegen muss -->
     <div class="ds-sr" role="status">{t('common.loading')}</div>
   {:else if todayStore.dashboard?.betRequired}
-    <BetGate partnerName={todayStore.partner?.displayName} partnerBet={todayStore.dashboard.partnerBet} />
+    <BetGate partnerName={todayStore.partner?.displayName} partnerBet={todayStore.dashboard.partnerBet} previous={todayStore.dashboard.bet} />
   {:else}
     <div class="app {focus ? 'app--focus' : ''}">
       <div class="app__side">

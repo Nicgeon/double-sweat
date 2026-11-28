@@ -383,12 +383,13 @@ export const de = {
   'deal.partnerMissingBody': 'Ohne Partner wird keine Woche gewertet.',
   'bet.from': 'Ab {date}: {text}',
   'bet.rule':
-    'Wer sein Wochenziel verfehlt, schuldet dem anderen den eigenen Einsatz. Er gilt, bis ein späterer ihn ablöst, und lässt sich jederzeit ändern.',
+    'Wer sein Wochenziel verfehlt, schuldet dem anderen den eigenen Einsatz. Du bestätigst ihn zu Beginn jeder Woche (wiederholen oder ändern) oder legst ihn vorab fest; ohne Bestätigung wird die Woche nicht gewertet.',
   'bet.noneBody':
     'Spätestens zur ersten vollen Woche brauchst du einen Einsatz, sonst geht es in der App nicht weiter. Bis dahin kannst du alles in Ruhe kennenlernen.',
   'bet.sheetTitle': 'Dein Einsatz',
   'bet.fieldLabel': 'Was schuldest du {name}, wenn du dein Ziel verfehlst?',
-  'bet.fieldHint': 'Gilt ab dem gewählten Montag, bis ein späterer Einsatz ihn ablöst.',
+  'bet.fieldHint':
+    'Gilt für die gewählte Woche und zählt als Bestätigung. Für jede weitere Woche bestätigst du ihn neu oder legst ihn vorab fest.',
   'bet.fromLabel': 'Gilt ab',
   'bet.weekThis': 'Diese Woche (KW {n})',
   'bet.weekNext': 'Nächste Woche (KW {n})',
@@ -402,10 +403,17 @@ export const de = {
   'gate.title': 'Dein Einsatz für diese Woche',
   'gate.lead':
     'Ab jetzt zählt jede Woche. Lege fest, was du {name} schuldest, wenn du dein Wochenziel verfehlst. Ohne Einsatz geht es nicht weiter.',
+  'gate.leadWeekly':
+    'Eine neue Woche, ein neuer Einsatz: Bestätige deinen Einsatz oder ändere ihn. Verfehlst du dein Wochenziel, schuldest du {name} den Einsatz. Ohne Bestätigung wird diese Woche nicht gewertet, und es geht nicht weiter.',
+  'gate.previous': 'Dein Einsatz letzte Woche',
+  'gate.repeat': 'Einsatz wiederholen',
+  'gate.orNew': 'Oder einen anderen festlegen',
+  'gate.saveChanged': 'Neuen Einsatz festlegen',
   'gate.partnerSet': '{name} hat festgelegt: „{bet}“',
   'gate.field': 'Was schuldest du {name}?',
   'gate.placeholder': 'Zum Beispiel: Kino zahlen',
-  'gate.hint': 'Du kannst ihn später ändern und auch für kommende Wochen schon festlegen.',
+  'gate.hint':
+    'Du kannst ihn auch für kommende Wochen schon festlegen; dann fragt dich die App in dieser Woche nicht.',
   'gate.save': 'Einsatz festlegen',
   'gate.anyone': 'der anderen Person',
   'goal.card': 'Dein Wochenziel',

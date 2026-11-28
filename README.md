@@ -604,13 +604,16 @@ der Android-App).
 - Das Wochenziel (1 bis 7 Tage) ist nur für die **kommende** Woche änderbar. Ausnahme: Das allererste Ziel gilt
   sofort, solange die laufende Woche noch nicht gewertet wird (Team nicht vollständig oder Beitrittswoche).
 - Der **Einsatz** legt jede Person für sich fest: Was sie dem Partner schuldet, wenn sie ihr Wochenziel verfehlt
-  (Freitext). Er gilt ab dem gewählten Montag (Standard: diese Woche), bis ein späterer ihn ablöst, lässt sich
-  jederzeit ändern und bis zu 12 Wochen im Voraus festlegen (Abmachung, "Für später festlegen"); der Partner wird
-  bei jeder Änderung benachrichtigt. Eine Schuld speichert den Einsatztext des Schuldners zum Abrechnungszeitpunkt.
-- Der Einsatz ist **Pflicht, aber erst ab der ersten vollen Woche** (die Woche, in der das Team vollständig wird,
-  zählt nicht, so lässt sich die App kennenlernen): Hat eine Person dann keinen Einsatz für die laufende Woche,
-  fragt die App ihn ab, bevor es weitergeht. Wer vorher einen für diese Woche festlegt, wird nicht gefragt. Ohne
-  Einsatz wird die Woche der Person nicht gewertet. Bisherige Einsätze pro Team gelten nach dem Update bei beiden.
+  (Freitext). Er gilt für die Woche, ab deren Montag er festgelegt wurde, lässt sich jederzeit ändern und bis zu
+  12 Wochen im Voraus festlegen (Abmachung, "Für später festlegen"). Der Partner wird bei jeder Änderung benachrichtigt,
+  nicht beim bloßen Wiederholen. Eine Schuld speichert den Einsatztext des Schuldners zum Abrechnungszeitpunkt.
+- Der Einsatz ist **jede Woche Pflicht, aber erst ab der ersten vollen Woche** (die Woche, in der das Team vollständig
+  wird, zählt nicht, so lässt sich die App kennenlernen): **Montags** fragt die App ihn ab, bevor es weitergeht. Man
+  kann den Einsatz der Vorwoche mit einem Tipp **wiederholen** ("Einsatz wiederholen") oder einen neuen festlegen. Wer
+  ihn vorab für die Woche festgelegt hat, wird nicht gefragt. Ohne Bestätigung für die Woche (neu oder wiederholt)
+  wird die Woche der Person **nicht gewertet**, auch nicht nachträglich; der Einsatz der Vorwoche zählt nur als Text
+  zum Wiederholen. Bisherige Einsätze pro Team gelten nach dem Update bei beiden als Einsatz der Vorwoche: Die
+  erste Woche danach muss jede Person einmal bestätigen.
 - **Belohnung** als Gegenstück zum Einsatz: Jede Person kann dem Partner eine Belohnung für dessen Wochenziel
   versprechen (Freitext, für den Partner sichtbar, gilt wie der Einsatz erst für Wochen, die noch bei niemandem
   begonnen haben; leer lassen zieht sie zurück). Schafft jemand sein Ziel, wird bei der Abrechnung die Belohnung

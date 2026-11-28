@@ -35,14 +35,16 @@ export interface Pair {
 }
 
 /**
- * Paar mit Zielen (Anna 3, Ben 2) für Woche 03-09 und Einsatz. Die Uhr steht danach noch in der
- * Beitrittswoche. Optional andere Zeitzonen und kein Einsatz.
+ * Paar mit Zielen (Anna 3, Ben 2) für Woche 03-09 und Einsatz (für jede gewertete Woche bestätigt, siehe `plan`). Die Uhr
+ * steht danach noch in der Beitrittswoche. Optional andere Zeitzonen und kein Einsatz.
  */
 export async function pair(
   options: {
     annaTz?: string;
     benTz?: string;
     bet?: string | null;
+    /** Den Einsatz für die Beitrittswoche und alle gewerteten Wochen vorab festlegen (Standard) oder nur für die Beitrittswoche */
+    plan?: boolean;
     annaGoal?: number;
     benGoal?: number;
   } = {},
@@ -56,10 +58,13 @@ export async function pair(
   await anna.put('/goals/next', { days: options.annaGoal ?? 3 });
   await ben.put('/goals/next', { days: options.benGoal ?? 2 });
   const bet = options.bet === undefined ? 'Der Verlierer kocht' : options.bet;
-  // Jede Person hat ihren eigenen Einsatz; hier derselbe Text, gültig ab der Beitrittswoche
+  // Jede Person hat ihren eigenen Einsatz; hier derselbe Text. Er muss jede Woche bestätigt werden; die Szenarien
+  // legen ihn deshalb für die Beitrittswoche und die gewerteten Wochen vorab fest (das darf man bis zu 12 Wochen).
   if (bet) {
-    await anna.put('/bets', { text: bet });
-    await ben.put('/bets', { text: bet });
+    for (const from of options.plan === false ? [undefined] : [undefined, W1, W2, W3]) {
+      await anna.put('/bets', { text: bet, from });
+      await ben.put('/bets', { text: bet, from });
+    }
   }
   return { env, anna, ben };
 }

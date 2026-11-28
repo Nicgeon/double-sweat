@@ -74,6 +74,20 @@ export function seedSettledWeek(opts: {
 }
 
 /** Schiebt den Zeitpunkt, an dem das Team vollständig wurde, um `weeks` Wochen zurück: die erste volle Woche läuft schon. */
+/** Schiebt alle Einsätze des Teams um ganze Wochen zurück: Die laufende Woche hat dann nur noch den Einsatz der Vorwoche. */
+export function shiftBets(teamId: string, weeks: number) {
+  const db = new Database(join(DATA_DIR, 'double-sweat.db'));
+  db.pragma('busy_timeout = 5000');
+  try {
+    db.prepare('UPDATE bets SET effective_from = date(effective_from, ?) WHERE team_id = ?').run(
+      `-${weeks * 7} days`,
+      teamId,
+    );
+  } finally {
+    db.close();
+  }
+}
+
 export function backdateTeam(teamId: string, weeks: number) {
   const db = new Database(join(DATA_DIR, 'double-sweat.db'));
   db.pragma('busy_timeout = 5000');

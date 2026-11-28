@@ -68,7 +68,9 @@ export function dashboardRoutes(ctx: AppContext): OpenAPIHono<AppEnv> {
               .describe('Einsatz deines Partners für seine laufende Woche'),
             betRequired: z
               .boolean()
-              .describe('Du musst jetzt deinen Einsatz festlegen (ab der ersten vollen Woche)'),
+              .describe(
+                'Du musst deinen Einsatz für diese Woche bestätigen: neu festlegen oder den der Vorwoche wiederholen (ab der ersten vollen Woche)',
+              ),
             debts: z.object({ owe: z.number(), owed: z.number() }),
             reward: z
               .string()

@@ -27,7 +27,7 @@ const betSchema = z
     required: z
       .boolean()
       .describe(
-        'Du musst jetzt einen Einsatz für diese Woche festlegen (ab der ersten vollen Woche)',
+        'Du musst deinen Einsatz für diese Woche bestätigen: neu festlegen oder den der Vorwoche wiederholen (ab der ersten vollen Woche)',
       ),
   })
   .openapi('Bet');
@@ -55,7 +55,7 @@ export function betRoutes(ctx: AppContext): OpenAPIHono<AppEnv> {
       method: 'put',
       path: '/bets',
       tags,
-      summary: `Eigenen Einsatz festlegen (Freitext). Er gilt ab dem Montag \`from\` (Standard: laufende Woche, höchstens ${BET_HORIZON_WEEKS} Wochen im Voraus) und bleibt gültig, bis ein späterer ihn ablöst. Ohne Einsatz wird keine Woche gewertet.`,
+      summary: `Eigenen Einsatz festlegen (Freitext). Er gilt ab dem Montag \`from\` (Standard: laufende Woche, höchstens ${BET_HORIZON_WEEKS} Wochen im Voraus) und bleibt gültig, bis ein späterer ihn ablöst. Jede Woche gilt neu: Ohne einen für die Woche festgelegten oder wiederholten Einsatz (derselbe Text noch einmal) wird die Woche nicht gewertet.`,
       ...auth,
       request: {
         body: jsonBody(

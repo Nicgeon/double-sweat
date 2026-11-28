@@ -379,12 +379,13 @@ export const en: Record<MessageKey, string> = {
   'deal.partnerMissingBody': 'No week counts without a partner.',
   'bet.from': 'From {date}: {text}',
   'bet.rule':
-    'Whoever misses their weekly goal owes the other their own stake. It applies until a later one replaces it and can be changed at any time.',
+    'Whoever misses their weekly goal owes the other their own stake. You confirm it at the start of every week (repeat or change it) or set it in advance; without confirmation the week does not count.',
   'bet.noneBody':
     'You need a stake by the first full week at the latest, otherwise the app will not let you continue. Until then you can explore everything.',
   'bet.sheetTitle': 'Your stake',
   'bet.fieldLabel': 'What do you owe {name} if you miss your goal?',
-  'bet.fieldHint': 'Applies from the chosen Monday until a later stake replaces it.',
+  'bet.fieldHint':
+    'Applies to the chosen week and counts as confirmation. For every further week you confirm it again or set it in advance.',
   'bet.fromLabel': 'Applies from',
   'bet.weekThis': 'This week (week {n})',
   'bet.weekNext': 'Next week (week {n})',
@@ -398,10 +399,16 @@ export const en: Record<MessageKey, string> = {
   'gate.title': 'Your stake for this week',
   'gate.lead':
     'From now on every week counts. Decide what you owe {name} if you miss your weekly goal. Without a stake you cannot continue.',
+  'gate.leadWeekly':
+    'A new week, a new stake: confirm your stake or change it. If you miss your weekly goal, you owe {name} the stake. Without confirmation this week does not count, and you cannot continue.',
+  'gate.previous': 'Your stake last week',
+  'gate.repeat': 'Repeat stake',
+  'gate.orNew': 'Or choose another one',
+  'gate.saveChanged': 'Set a new stake',
   'gate.partnerSet': '{name} chose: “{bet}”',
   'gate.field': 'What do you owe {name}?',
   'gate.placeholder': 'For example: pay for the cinema',
-  'gate.hint': 'You can change it later and also set it for coming weeks.',
+  'gate.hint': 'You can also set it for coming weeks; then the app does not ask you that week.',
   'gate.save': 'Set your stake',
   'gate.anyone': 'the other person',
   'goal.card': 'Your weekly goal',

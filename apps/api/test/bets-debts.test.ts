@@ -34,7 +34,7 @@ describe('Einsatz (pro Person)', () => {
   });
 
   it('der Einsatz bleibt editierbar: auch für die laufende Woche, und der Partner erfährt davon', async () => {
-    const { env, anna, ben } = await pair({ bet: 'Kaffee' });
+    const { env, anna, ben } = await pair({ bet: 'Kaffee', plan: false });
     env.clock.set(noon(W1));
     const changed = await anna.put('/bets', { text: 'Massage' }); // gilt sofort, ab dieser Woche
     expect(changed.body.mine).toEqual({ current: 'Massage', currentFrom: W1, upcoming: [] });
@@ -90,7 +90,7 @@ describe('Einsatz (pro Person)', () => {
   });
 
   it('einen vorgemerkten Einsatz kann man zurücknehmen, den laufenden nicht', async () => {
-    const { env, anna } = await pair({ bet: 'Kaffee' });
+    const { env, anna } = await pair({ bet: 'Kaffee', plan: false });
     env.clock.set(noon(W1));
     await anna.put('/bets', { text: 'Später', from: W3 });
     const removed = await anna.delete(`/bets/${W3}`);
@@ -127,7 +127,7 @@ describe('Einsatz (pro Person)', () => {
     expect((await ben.put('/bets', { text: 'Sushi' })).body.mine.currentFrom).toBe('2026-03-16');
   });
 
-  it('Pflicht: ab der ersten vollen Woche muss jede Person einen Einsatz für die laufende Woche haben', async () => {
+  it('Pflicht: ab der ersten vollen Woche muss jede Person ihren Einsatz jede Woche neu bestätigen', async () => {
     const { env, anna, ben } = await pair({ bet: null });
     // Beitrittswoche (Mo 02.03.): nichts erforderlich, man kann die App kennenlernen
     expect((await anna.get('/bets')).body.required).toBe(false);
@@ -141,17 +141,54 @@ describe('Einsatz (pro Person)', () => {
     await anna.put('/bets', { text: 'Pizza' });
     expect((await anna.get('/bets')).body.required).toBe(false);
     expect((await ben.get('/bets')).body.required).toBe(true); // jede Person für sich
-    // Wer vorab für diese Woche festlegt, wird gar nicht gefragt
+    // Eine neue Woche: Annas Pizza gilt zwar noch als Text, aber sie muss ihn für diese Woche bestätigen
     env.clock.set(noon(W2));
     await ben.get('/me');
     await anna.get('/me');
-    expect((await anna.get('/bets')).body.required).toBe(false); // Annas Pizza gilt weiter
-    expect((await ben.get('/bets')).body.required).toBe(true);
+    for (const who of [anna, ben]) {
+      expect((await who.get('/bets')).body.required).toBe(true);
+      expect((await who.get('/dashboard')).body.betRequired).toBe(true);
+    }
+    expect((await anna.get('/dashboard')).body.bet).toBe('Pizza'); // der Text der Vorwoche steht zur Wiederholung bereit
+    // Wer vorab für diese Woche festlegt, wird gar nicht gefragt
     await ben.put('/bets', { text: 'Kino', from: W3 });
     expect((await ben.get('/bets')).body.required).toBe(true); // W2 hat noch keinen
     env.clock.set(noon(W3));
     await ben.get('/me');
     expect((await ben.get('/bets')).body.required).toBe(false);
+  });
+
+  it('den Einsatz der Vorwoche wiederholen: dasselbe noch einmal senden, der Partner wird nicht benachrichtigt', async () => {
+    const { env, anna, ben } = await pair({ bet: 'Pizza', plan: false });
+    const count = async () =>
+      (await ben.get('/notifications')).body.notifications.filter((n: { type: string }) =>
+        ['bet_set', 'bet_changed'].includes(n.type),
+      ).length;
+    const initial = await count(); // Annas erster Einsatz in der Beitrittswoche
+    expect(initial).toBe(1);
+
+    env.clock.set(noon(W1));
+    await anna.get('/me');
+    expect((await anna.get('/bets')).body.required).toBe(true);
+    const repeated = await anna.put('/bets', { text: 'Pizza' }); // "wiederholen"
+    expect(repeated.status).toBe(200);
+    expect(repeated.body.required).toBe(false);
+    expect(repeated.body.mine).toMatchObject({ current: 'Pizza', currentFrom: W1 });
+    expect(await count()).toBe(initial); // keine Benachrichtigung für ein bloßes Wiederholen
+
+    // Eine Woche später ändert Anna ihn: das erfährt der Partner
+    env.clock.set(noon(W2));
+    await anna.get('/me');
+    expect((await anna.get('/bets')).body.required).toBe(true);
+    await anna.put('/bets', { text: 'Sushi' });
+    expect((await anna.get('/bets')).body.required).toBe(false);
+    expect(await count()).toBe(initial + 1);
+    // Wiederholen lässt sich auch vorab für die nächste Woche: damit ist sie bestätigt
+    await anna.put('/bets', { text: 'Sushi', from: W3 });
+    expect(await count()).toBe(initial + 1);
+    env.clock.set(noon(W3));
+    await anna.get('/me');
+    expect((await anna.get('/bets')).body.required).toBe(false);
   });
 
   it('wer vor der ersten vollen Woche für sie festlegt, sieht das Pop-up nie', async () => {
@@ -183,7 +220,7 @@ describe('Einsatz (pro Person)', () => {
 
   it('der bisherige Einsatz pro Team gilt nach der Umstellung für beide weiter', async () => {
     // Zeilen im alten Format (ein Einsatz pro Team) stehen nach der Migration bei beiden Personen
-    const { env, anna, ben } = await pair({ bet: 'Kaffee' });
+    const { env, anna, ben } = await pair({ bet: 'Kaffee', plan: false });
     const rows = env.ctx.db.$client
       .prepare('SELECT user_id AS u, text FROM bets ORDER BY user_id')
       .all() as { u: string; text: string }[];
