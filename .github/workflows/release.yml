@@ -18,6 +18,8 @@ name: Release
 #   KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD   Signaturschlüssel (Pflicht)
 #   GOOGLE_SERVICES_JSON                                          Firebase-Datei (nur für die optionale FCM-Variante)
 #   DS_SERVER_URL                                                 optional: Server, auf den die FCM-App eingestellt wird
+#   DS_UPDATE_TOKEN                                               optional: lädt die gebauten APKs von selbst auf deinen Server (APP_UPDATE_TOKEN dort);
+#                                                                 die Adresse ist DS_UPDATE_URL oder, falls nicht gesetzt, DS_SERVER_URL
 # Variablen (kein Geheimnis):
 #   APK_CERT_SHA256                                               erwarteter Zertifikat-Fingerabdruck (empfohlen)
 #   DS_SERVER_LOCK                                                "true": die FCM-App wechselt den Server nie (sonst nur ein Vorschlag)
@@ -223,6 +225,50 @@ jobs:
           path: apps/android/dist/double-sweat-${{ needs.pruefen.outputs.version }}-fcm.apk
           if-no-files-found: error
           retention-days: 14
+
+  server-update:
+    name: APK auf den eigenen Server legen
+    # Nur bei einem Release (Tag) und nur, wenn ein Server dafür eingerichtet ist (Secrets, siehe oben). Er ist
+    # unabhängig vom GitHub-Release: Scheitert er (Server nicht erreichbar), bleibt das Release trotzdem.
+    if: github.ref_type == 'tag'
+    needs: [pruefen, apk]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.pruefen.outputs.version }}
+      # Die Adresse deines Servers: eigenes Secret oder dasselbe wie für die voreingestellte FCM-App
+      DS_UPDATE_URL: ${{ secrets.DS_UPDATE_URL || secrets.DS_SERVER_URL }}
+      DS_UPDATE_TOKEN: ${{ secrets.DS_UPDATE_TOKEN }}
+    steps:
+      - name: Ist ein Server eingerichtet?
+        id: ziel
+        run: |
+          set -eu
+          if [ -z "$DS_UPDATE_URL" ] || [ -z "$DS_UPDATE_TOKEN" ]; then
+            echo "Kein Server eingerichtet (Secret DS_UPDATE_TOKEN und DS_UPDATE_URL oder DS_SERVER_URL): Die APK wird nicht hochgeladen."
+          else
+            echo "aktiv=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.ziel.outputs.aktiv == 'true'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.ziel.outputs.aktiv == 'true'
+        with:
+          name: apk-foss
+          path: apk
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.ziel.outputs.aktiv == 'true' && needs.apk.outputs.fcm == 'true'
+        with:
+          name: apk-fcm
+          path: apk
+      - name: Hochladen (Standard- und, falls gebaut, FCM-Variante)
+        if: steps.ziel.outputs.aktiv == 'true'
+        run: |
+          set -eu
+          sh scripts/publish-apk.sh apk/double-sweat-*.apk
+          echo "Die App findet die neue Version unter Profil → App-Update." >> "$GITHUB_STEP_SUMMARY"
 
   veroeffentlichen:
     name: Release auf GitHub anlegen

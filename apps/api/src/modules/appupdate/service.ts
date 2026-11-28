@@ -1,6 +1,18 @@
-import { createHash } from 'node:crypto';
-import { createReadStream, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import {
+  createReadStream,
+  createWriteStream,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  unlinkSync,
+} from 'node:fs';
 import { join } from 'node:path';
+import { Readable, Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { AppError, badRequest } from '../../util/errors.js';
 import { compareSemVer, parseSemVer } from '../../util/semver.js';
 
 /** Eine APK im Update-Ordner des Servers, so wie die App sie zur Auswahl bekommt. */
@@ -17,7 +29,7 @@ export interface ServerApk {
 }
 
 /** Liest "double-sweat-<Version>[-fcm].apk"; nur diese Schreibweise wird angeboten, alles andere im Ordner bleibt unsichtbar. */
-function parseName(name: string): { version: string; flavor: 'foss' | 'fcm' } | null {
+export function parseName(name: string): { version: string; flavor: 'foss' | 'fcm' } | null {
   const m = /^double-sweat-(.+)\.apk$/.exec(name);
   if (!m?.[1]) return null;
   const fcm = m[1].endsWith('-fcm');
@@ -102,4 +114,101 @@ export function openApk(
   const apk = listApks(dir).find((a) => a.name === name);
   if (!apk) return null;
   return { stream: createReadStream(join(dir, apk.name)), apk };
+}
+
+/** Der Anfang jeder APK (sie ist ein ZIP-Archiv). */
+const ZIP_MAGIC = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
+
+/** Unfertige Uploads, die so lange liegen, gelten als abgebrochen und werden aufgeräumt. */
+const STALE_PART_MS = 60 * 60 * 1000;
+
+function removeQuietly(path: string) {
+  try {
+    unlinkSync(path);
+  } catch {
+    /* schon weg oder nicht löschbar (etwa von Hand als root hineinkopiert) */
+  }
+}
+
+/** Löscht alte Versionen: je Variante bleiben die `keep` neuesten. Gibt die gelöschten Namen zurück. */
+export function pruneApks(dir: string, keep: number): string[] {
+  const removed: string[] = [];
+  const seen = { foss: 0, fcm: 0 };
+  for (const apk of listApks(dir)) {
+    seen[apk.flavor] += 1;
+    if (seen[apk.flavor] <= keep) continue;
+    removeQuietly(join(dir, apk.name));
+    hashes.delete(join(dir, apk.name));
+    removed.push(apk.name);
+  }
+  return removed;
+}
+
+/**
+ * Nimmt eine hochgeladene APK an: streamt sie in eine Zwischendatei, prüft Größe, ZIP-Anfang und (falls angegeben) die
+ * SHA-256-Prüfsumme und legt sie erst dann unter ihrem Namen ab (atomar: ein Download sieht nie eine halbe Datei).
+ * Danach löscht der Server alte Versionen. Dass es wirklich die richtige App ist, prüft erst die Android-App selbst
+ * (Paket und Signaturschlüssel), der Server muss ihr nicht vertrauen und sie ihm nicht.
+ */
+export async function saveApk(
+  dir: string,
+  name: string,
+  body: ReadableStream<Uint8Array>,
+  options: { maxBytes: number; keep: number; sha256?: string },
+): Promise<ServerApk> {
+  if (!parseName(name)) {
+    throw badRequest('invalid_name', 'Ungültiger Dateiname für ein Update');
+  }
+  ensureUpdateDir(dir);
+  // Zwischendateien fangen nicht mit "double-sweat-" an und sind für die Liste unsichtbar
+  try {
+    for (const entry of readdirSync(dir)) {
+      if (!entry.startsWith('.') || !entry.endsWith('.part')) continue;
+      if (Date.now() - statSync(join(dir, entry)).mtimeMs > STALE_PART_MS)
+        removeQuietly(join(dir, entry));
+    }
+  } catch {
+    /* Aufräumen ist Zugabe */
+  }
+
+  const temp = join(dir, `.${randomUUID()}.part`);
+  const hash = createHash('sha256');
+  let size = 0;
+  let head = Buffer.alloc(0);
+  const counter = new Transform({
+    transform(chunk: Buffer, _encoding, callback) {
+      size += chunk.length;
+      if (size > options.maxBytes) {
+        callback(new AppError(413, 'payload_too_large', 'Anfrage zu groß'));
+        return;
+      }
+      if (head.length < ZIP_MAGIC.length) {
+        head = Buffer.concat([head, chunk.subarray(0, ZIP_MAGIC.length - head.length)]);
+      }
+      hash.update(chunk);
+      callback(null, chunk);
+    },
+  });
+  try {
+    await pipeline(
+      Readable.fromWeb(body as never),
+      counter,
+      createWriteStream(temp, { mode: 0o644 }),
+    );
+    if (size === 0 || !head.equals(ZIP_MAGIC)) {
+      throw badRequest('not_an_apk', 'Die Datei ist keine APK');
+    }
+    const sha256 = hash.digest('hex');
+    if (options.sha256 && options.sha256.toLowerCase() !== sha256) {
+      throw badRequest('checksum_mismatch', 'Die Prüfsumme der Datei stimmt nicht');
+    }
+    renameSync(temp, join(dir, name));
+  } catch (e) {
+    removeQuietly(temp);
+    throw e;
+  }
+  pruneApks(dir, options.keep);
+  const saved = listApks(dir).find((a) => a.name === name);
+  if (!saved) throw new AppError(500, 'internal', 'Die Datei lässt sich nicht speichern');
+  return saved;
 }

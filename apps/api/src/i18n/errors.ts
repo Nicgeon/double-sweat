@@ -63,6 +63,10 @@ const EN: Record<string, string> = {
   'Nicht angemeldet': 'Not signed in',
   'Nicht gefunden': 'Not found',
   'Dieses Update gibt es auf dem Server nicht': 'This update is not available on the server',
+  'Ungültiger Dateiname für ein Update': 'Invalid file name for an update',
+  'Die Datei ist keine APK': 'The file is not an APK',
+  'Die Prüfsumme der Datei stimmt nicht': 'The checksum of the file does not match',
+  'Die Datei fehlt': 'The file is missing',
   'Nur JPEG-, PNG- und WebP-Bilder sind erlaubt': 'Only JPEG, PNG and WebP images are allowed',
   'Nur die Person, der etwas geschuldet wird, kann das bestätigen':
     'Only the person who is owed something can confirm this',

@@ -419,28 +419,47 @@ _Profil → App-Update_ sucht nach einer neueren Version, lädt sie und übergib
 
 #### Update vom eigenen Server
 
-Der Server kann die APK selbst bereitstellen, auch für Varianten, die nicht öffentlich am Release hängen (die FCM-App):
+Der Server kann die APK selbst bereitstellen, auch für Varianten, die nicht öffentlich am Release hängen (die FCM-App).
+Das Ablegen der Dateien läuft **von selbst**: Der Release-Workflow lädt die frisch gebauten APKs nach dem Bauen auf deinen
+Server hoch, du musst dich dafür nirgends anmelden. Einmalig einrichten:
 
-```bash
-./scripts/publish-apk.sh apps/android/dist/double-sweat-0.3.0-fcm.apk   # legt sie im Update-Ordner des Servers ab
-```
+1. **Token auf dem Server.** In die `.env`: `APP_UPDATE_TOKEN=<zufälliger Wert>` (mindestens 32 Zeichen, zum Beispiel
+   `openssl rand -hex 32`), dann `docker compose up -d`. Ohne Token ist das Hochladen ausgeschaltet.
+2. **Secrets im Repository.** `gh secret set DS_UPDATE_TOKEN` (derselbe Wert) und, falls das Secret `DS_SERVER_URL` nicht
+   schon deine Serveradresse enthält, `gh secret set DS_UPDATE_URL --body https://sweat.example.org`.
+3. Ab dem nächsten Release (Tag `v…`) liegt die APK danach nach wenigen Minuten auf dem Server: Der Lauf hat dafür den
+   Job "APK auf den eigenen Server legen", der Standard- und (falls gebaut) FCM-Variante hochlädt. _Profil → App-Update_
+   zeigt die neue Version, der Server liest den Ordner bei jeder Anfrage.
 
-- **Ablauf.** Das Skript kopiert die Datei per `docker cp` in `/data/app-update` im Container (`APP_UPDATE_DIR`, Standard
-  `<DATA_DIR>/app-update`; den Ordner legt der Server beim Start an). Der Server liest den Ordner bei jeder Anfrage: Nach
-  dem Kopieren zeigt _Profil → App-Update_ die neue Version, ohne Neustart. Die FCM-APK baust du mit
-  `pnpm android:apk:fcm` oder holst sie als Artefakt `apk-fcm` aus dem Lauf des Release-Workflows.
-- **Dateinamen.** Nur `double-sweat-<Version>.apk` und `double-sweat-<Version>-fcm.apk` werden angeboten (so benennt sie
-  der Workflow). Mehrere Versionen dürfen nebeneinander liegen; die App nimmt die neueste ihrer Variante. Alte löschst du mit
-  `docker exec -u root double-sweat rm /data/app-update/<Datei>`.
+Dazu muss der Server **von GitHub aus erreichbar** sein (HTTPS) und der Reverse-Proxy Uploads in der Größe der APK (rund
+6 MB) erlauben (das Caddy-Beispiel in `deploy/` erlaubt 20 MB). Steht der Server nur im Heimnetz, lädst du von dort aus
+selbst hoch (nächster Punkt).
+
+- **Von Hand.** `DS_UPDATE_URL=https://sweat.example.org DS_UPDATE_TOKEN=<Token> ./scripts/publish-apk.sh
+  apps/android/dist/double-sweat-0.3.0-fcm.apk` lädt auf demselben Weg hoch, auch von einem Rechner ohne Zugang zum Server.
+  Ohne diese Variablen kopiert das Skript per `docker cp` in den Container, wenn du auf dem Server-Rechner bist. Die FCM-APK
+  baust du mit `pnpm android:apk:fcm` oder holst sie als Artefakt `apk-fcm` aus dem Lauf des Release-Workflows.
+- **Was der Server annimmt.** `PUT /api/v1/app/updates/<Name>` mit `Authorization: Bearer <APP_UPDATE_TOKEN>` (kein
+  Konto-Token): nur die Dateinamen `double-sweat-<Version>.apk` und `double-sweat-<Version>-fcm.apk`, nur ZIP-Dateien, höchstens
+  `APP_UPDATE_MAX_MB` (Standard 150), mit optionaler Prüfsumme im Header `X-Checksum-Sha256`. Die Datei wird erst vollständig
+  geschrieben und dann atomar abgelegt; höchstens 30 Versuche pro Stunde und Adresse. Danach löscht der Server alte
+  Versionen: je Variante bleiben die `APP_UPDATE_KEEP` neuesten (Standard 3).
 - **Wer sie bekommt.** Nur angemeldete Nutzer des Servers: `GET /api/v1/app/updates` (Liste mit Größe und SHA-256) und
   `GET /api/v1/app/updates/<Name>` (die Datei, höchstens 20 Mal pro Stunde und Konto). Es gibt keinen öffentlichen Link.
-- **Sicherheit.** Der Server kann der App nichts unterschieben: Sie installiert nur eine APK mit **demselben Paket und
-  demselben Signaturschlüssel** wie die installierte App, und Android prüft beim Installieren noch einmal. Wer den
-  Update-Ordner beschreiben kann, kann also höchstens ein echtes Update zurückhalten oder eine ältere echte Version
-  anbieten (die App lehnt Versionen unter der installierten ab).
+- **Sicherheit.** Das Token kann nur Dateien in den Update-Ordner legen, nichts sonst. Selbst wenn es gestohlen wird, kann
+  niemand der App etwas unterschieben: Sie installiert nur eine APK mit **demselben Paket und demselben Signaturschlüssel**
+  wie die installierte App und lehnt ältere Versionen ab, und Android prüft beim Installieren noch einmal. Schlimmstenfalls
+  scheitern Updates, bis du das Token ersetzt (neuer Wert in `.env` und im Secret).
 - **Vorteile.** Die FCM-APK mit Firebase-Konfiguration bleibt privat; die Suche geht nur an deinen Server, GitHub erfährt
   nichts; es klappt auch, wenn GitHub nicht erreichbar ist. Hat der Server nichts für die Variante der App, gilt wie
   bisher GitHub.
+- **Auch den Server selbst aktuell halten (optional).** Das Image des Servers baut der Release-Workflow ebenfalls von selbst;
+  das Einspielen auf dem Server-Rechner bleibt dir überlassen. Wer sich dafür nicht anmelden will, lässt es per Zeitplan
+  laufen, zum Beispiel in der crontab des Server-Rechners:
+  `0 */6 * * * cd /pfad/zu/double-sweat && docker compose pull -q && docker compose up -d`. Compose startet den Container nur
+  neu, wenn es ein neueres Image gibt. Bedenke: Das spielt jede neue Version ungefragt ein (mit `DS_IMAGE=…:latest` nur
+  stabile, mit `…:beta` auch Vorabversionen), und der Container ist kurz weg. Sichere die Daten regelmäßig
+  ([Backup](#betrieb)).
 
 ### Selbst bauen
 

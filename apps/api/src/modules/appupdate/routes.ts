@@ -4,9 +4,11 @@ import type { AppContext } from '../../context.js';
 import { currentAuth, requireAuth } from '../../http/middleware.js';
 import { errorResponses, jsonResponse, protectedSecurity } from '../../http/schemas.js';
 import type { AppEnv } from '../../http/types.js';
-import { notFound, tooManyRequests } from '../../util/errors.js';
+import { clientIp } from '../../security/client-ip.js';
+import { safeEqual } from '../../security/tokens.js';
+import { AppError, notFound, tooManyRequests, unauthorized } from '../../util/errors.js';
 import { HOUR } from '../../util/time.js';
-import { listApks, openApk } from './service.js';
+import { listApks, openApk, saveApk } from './service.js';
 
 const apkSchema = z
   .object({
@@ -83,6 +85,35 @@ export function appUpdateRoutes(ctx: AppContext): OpenAPIHono<AppEnv> {
       }) as never;
     },
   );
+
+  /**
+   * Hochladen durch die Release-Pipeline (nicht durch Nutzer): Der Server nimmt eine APK an, wenn die Anfrage das
+   * Token `APP_UPDATE_TOKEN` trägt. Ohne dieses Token in der Konfiguration gibt es die Route nicht. Die Route steht
+   * absichtlich nicht in der OpenAPI-Beschreibung (kein Teil der App-Schnittstelle), sie ist im README beschrieben.
+   */
+  app.put('/app/updates/:name', async (c) => {
+    const token = ctx.config.appUpdateToken;
+    if (!token) throw notFound();
+    const limit = ctx.limiter.hit(`apk-upload:ip:${clientIp(c, ctx.config)}`, 30, HOUR);
+    if (limit.limited) throw tooManyRequests(limit.retryAfterSec);
+    const given = /^Bearer\s+(\S+)$/i.exec(c.req.header('authorization') ?? '')?.[1];
+    if (!given || !safeEqual(given, token)) throw unauthorized();
+
+    const max = ctx.config.appUpdateMaxBytes;
+    const announced = Number(c.req.header('content-length'));
+    if (Number.isFinite(announced) && announced > max) {
+      throw new AppError(413, 'payload_too_large', 'Anfrage zu groß');
+    }
+    const body = c.req.raw.body;
+    if (!body) throw new AppError(400, 'empty_body', 'Die Datei fehlt');
+    const apk = await saveApk(ctx.config.appUpdateDir, c.req.param('name'), body, {
+      maxBytes: max,
+      keep: ctx.config.appUpdateKeep,
+      sha256: c.req.header('x-checksum-sha256') || undefined,
+    });
+    ctx.log.info('app_update_uploaded', { name: apk.name, size: apk.size });
+    return c.json({ apk }, 201);
+  });
 
   return app;
 }

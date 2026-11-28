@@ -1,5 +1,12 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -147,5 +154,157 @@ describe('App-Update vom Server', () => {
     // Die Liste und andere Konten sind davon nicht betroffen
     expect((await anna.get('/app/updates')).status).toBe(200);
     expect((await ben.get('/app/updates/double-sweat-0.3.0.apk')).status).toBe(200);
+  });
+});
+
+describe('App-Update: Hochladen durch die Release-Pipeline', () => {
+  const TOKEN = 'a'.repeat(40);
+  /** Eine gültig beginnende APK (ZIP-Anfang) mit der angegebenen Größe. */
+  const apk = (size = 2000, fill = 7) =>
+    Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.alloc(size - 4, fill)]);
+
+  function uploadServer(extra: Record<string, string> = {}) {
+    const dir = mkdtempSync(join(tmpdir(), 'ds-upload-'));
+    const env = createTestEnv({ env: { APP_UPDATE_DIR: dir, APP_UPDATE_TOKEN: TOKEN, ...extra } });
+    const put = (
+      name: string,
+      body: Buffer | string,
+      headers: Record<string, string> = { authorization: `Bearer ${TOKEN}` },
+    ) =>
+      env.app.request(`/api/v1/app/updates/${name}`, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/vnd.android.package-archive', ...headers },
+        body: typeof body === 'string' ? body : new Uint8Array(body),
+      });
+    return { dir, env, put };
+  }
+
+  it('nimmt eine APK mit dem Token an, sie ist danach in der Liste und ladbar', async () => {
+    const { dir, env, put } = uploadServer();
+    const content = apk(5000);
+    const res = await put('double-sweat-0.3.0-fcm.apk', content, {
+      authorization: `Bearer ${TOKEN}`,
+      'x-checksum-sha256': sha(content),
+    });
+    expect(res.status).toBe(201);
+    expect(((await res.json()) as { apk: unknown }).apk).toEqual({
+      name: 'double-sweat-0.3.0-fcm.apk',
+      version: '0.3.0',
+      flavor: 'fcm',
+      prerelease: false,
+      size: 5000,
+      sha256: sha(content),
+    });
+    const { anna } = await createCouple(env);
+    expect((await anna.get('/app/updates')).body.updates).toHaveLength(1);
+    const download = await anna.get('/app/updates/double-sweat-0.3.0-fcm.apk');
+    expect(Buffer.compare(download.body as Buffer, content)).toBe(0);
+    // Keine Zwischendatei bleibt liegen
+    expect(readdirSync(dir)).toEqual(['double-sweat-0.3.0-fcm.apk']);
+  });
+
+  it('ohne Token in der Konfiguration gibt es die Route nicht', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ds-upload-'));
+    const env = createTestEnv({ env: { APP_UPDATE_DIR: dir } });
+    const res = await env.app.request('/api/v1/app/updates/double-sweat-0.3.0.apk', {
+      method: 'PUT',
+      headers: { authorization: `Bearer ${TOKEN}` },
+      body: new Uint8Array(apk()),
+    });
+    expect(res.status).toBe(404);
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it('lehnt ein fehlendes oder falsches Token ab, auch das Token eines Nutzers', async () => {
+    const { dir, env, put } = uploadServer();
+    const name = 'double-sweat-0.3.0.apk';
+    expect((await put(name, apk(), {})).status).toBe(401);
+    expect((await put(name, apk(), { authorization: 'Bearer falsch' })).status).toBe(401);
+    expect((await put(name, apk(), { authorization: `Bearer ${TOKEN}x` })).status).toBe(401);
+    expect((await put(name, apk(), { authorization: TOKEN })).status).toBe(401);
+    // Ein angemeldeter Nutzer darf nicht hochladen (nur wer das Token kennt)
+    const { anna } = await createCouple(env);
+    const asUser = await anna.request('PUT', `/app/updates/${name}`, undefined);
+    expect(asUser.status).toBe(401);
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it('nimmt nur die Dateinamen des Release-Workflows an', async () => {
+    const { dir, put } = uploadServer();
+    for (const name of [
+      'readme.txt',
+      'double-sweat-0.3.apk',
+      '..%2Fdouble-sweat-0.3.0.apk',
+      'double-sweat-0.3.0.apk.part',
+      'x.apk',
+    ]) {
+      const res = await put(name, apk());
+      expect([400, 404], name).toContain(res.status);
+    }
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it('lehnt Dateien ab, die keine APK sind, leere und solche mit falscher Prüfsumme; es bleibt nichts zurück', async () => {
+    const { dir, put } = uploadServer();
+    const name = 'double-sweat-0.3.0.apk';
+    expect((await put(name, 'das ist keine APK')).status).toBe(400);
+    expect((await put(name, '')).status).toBe(400);
+    const wrong = await put(name, apk(), {
+      authorization: `Bearer ${TOKEN}`,
+      'x-checksum-sha256': 'ab'.repeat(32),
+    });
+    expect(wrong.status).toBe(400);
+    expect(((await wrong.json()) as { error: { code: string } }).error.code).toBe(
+      'checksum_mismatch',
+    );
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it('begrenzt die Größe (APP_UPDATE_MAX_MB), auch ohne Angabe der Länge', async () => {
+    const { dir, put } = uploadServer({ APP_UPDATE_MAX_MB: '1' });
+    const res = await put('double-sweat-0.3.0.apk', apk(1024 * 1024 + 10));
+    expect(res.status).toBe(413);
+    expect(readdirSync(dir)).toEqual([]);
+    expect((await put('double-sweat-0.3.0.apk', apk(1024 * 1024 - 10))).status).toBe(201);
+  });
+
+  it('eine bestehende Datei wird atomar ersetzt (erneuter Lauf der Pipeline)', async () => {
+    const { dir, put } = uploadServer();
+    const name = 'double-sweat-0.3.0.apk';
+    await put(name, apk(3000, 1));
+    const second = apk(3500, 2);
+    expect((await put(name, second)).status).toBe(201);
+    expect(readdirSync(dir)).toEqual([name]);
+    expect(Buffer.compare(readFileSync(join(dir, name)), second)).toBe(0);
+  });
+
+  it('behält je Variante nur die neuesten Versionen (APP_UPDATE_KEEP)', async () => {
+    const { dir, put } = uploadServer({ APP_UPDATE_KEEP: '2' });
+    for (const v of ['0.2.0', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0']) {
+      expect((await put(`double-sweat-${v}.apk`, apk(2000 + v.length))).status).toBe(201);
+    }
+    await put('double-sweat-0.2.0-fcm.apk', apk(3000));
+    expect(readdirSync(dir).sort()).toEqual([
+      'double-sweat-0.2.0-fcm.apk', // die einzige FCM-Datei zählt für sich
+      'double-sweat-0.3.0-rc.2.apk',
+      'double-sweat-0.3.0.apk',
+    ]);
+    expect(existsSync(join(dir, 'double-sweat-0.2.0.apk'))).toBe(false);
+  });
+
+  it('das Token muss mindestens 32 Zeichen haben', () => {
+    expect(() => createTestEnv({ env: { APP_UPDATE_TOKEN: 'zu-kurz' } })).toThrow(
+      /APP_UPDATE_TOKEN/,
+    );
+  });
+
+  it('zählt Versuche pro Adresse: nach zu vielen kommt 429, auch bei falschem Token', async () => {
+    const { put } = uploadServer();
+    let last = 0;
+    for (let i = 0; i < 31; i++) {
+      last = (await put('double-sweat-0.3.0.apk', apk(), { authorization: 'Bearer falsch' }))
+        .status;
+    }
+    expect(last).toBe(429);
   });
 });

@@ -38,6 +38,9 @@ const envSchema = z.object({
   ALLOW_INSECURE_HTTP: bool,
   DATA_DIR: z.string().default('./data'),
   APP_UPDATE_DIR: z.string().optional(),
+  APP_UPDATE_TOKEN: z.string().optional(),
+  APP_UPDATE_KEEP: z.coerce.number().int().min(1).max(20).default(3),
+  APP_UPDATE_MAX_MB: z.coerce.number().min(1).max(500).default(150),
   WEB_DIR: z.string().optional(),
   SIGNUP_MODE: z.enum(SIGNUP_MODES).default('token'),
   SETUP_TOKEN: z.string().optional(),
@@ -85,6 +88,12 @@ export interface Config {
   photosDir: string;
   /** Ordner, aus dem der Server APKs der Android-App an angemeldete Nutzer ausliefert */
   appUpdateDir: string;
+  /** Token, mit dem die Release-Pipeline APKs in den Update-Ordner hochlädt; null = Hochladen aus */
+  appUpdateToken: string | null;
+  /** So viele Versionen je Variante bleiben im Update-Ordner, ältere löscht der Server beim Hochladen */
+  appUpdateKeep: number;
+  /** Größte erlaubte APK (Bytes) */
+  appUpdateMaxBytes: number;
   webDir: string | null;
   signupMode: SignupMode;
   setupToken: string | null;
@@ -304,6 +313,13 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     );
   }
 
+  const appUpdateToken = env.APP_UPDATE_TOKEN?.trim() || undefined;
+  if (appUpdateToken !== undefined && appUpdateToken.length < 32) {
+    throw new ConfigError(
+      'APP_UPDATE_TOKEN muss mindestens 32 Zeichen lang sein (zum Beispiel: openssl rand -hex 32)',
+    );
+  }
+
   const dataDir = isAbsolute(env.DATA_DIR) ? env.DATA_DIR : resolve(env.DATA_DIR);
 
   return {
@@ -317,6 +333,9 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     dbPath: join(dataDir, 'double-sweat.db'),
     photosDir: join(dataDir, 'photos'),
     appUpdateDir: env.APP_UPDATE_DIR ? resolve(env.APP_UPDATE_DIR) : join(dataDir, 'app-update'),
+    appUpdateToken: appUpdateToken ?? null,
+    appUpdateKeep: env.APP_UPDATE_KEEP,
+    appUpdateMaxBytes: Math.floor(env.APP_UPDATE_MAX_MB * 1024 * 1024),
     webDir: env.WEB_DIR ? resolve(env.WEB_DIR) : null,
     signupMode: env.SIGNUP_MODE,
     setupToken,

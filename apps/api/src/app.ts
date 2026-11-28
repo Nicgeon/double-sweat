@@ -82,11 +82,12 @@ export function createApp(ctx: AppContext): OpenAPIHono<AppEnv> {
     maxSize: 2 * ctx.config.maxUploadBytes + 64 * 1024,
     onError: tooLarge,
   });
-  api.use('*', (c, next) =>
-    c.req.method === 'POST' && c.req.path === '/api/v1/checkins'
-      ? uploadBody(c, next)
-      : smallBody(c, next),
-  );
+  api.use('*', (c, next) => {
+    if (c.req.method === 'POST' && c.req.path === '/api/v1/checkins') return uploadBody(c, next);
+    // Die Release-Pipeline lädt APKs hoch; die Route begrenzt die Größe selbst (APP_UPDATE_MAX_MB) und braucht ihr Token
+    if (c.req.method === 'PUT' && c.req.path.startsWith('/api/v1/app/updates/')) return next();
+    return smallBody(c, next);
+  });
   api.use('*', authResolver(ctx));
   api.use('*', csrfGuard(ctx));
 
