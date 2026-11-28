@@ -62,6 +62,7 @@ const EN: Record<string, string> = {
     'New teams cannot be created on this server by yourself',
   'Nicht angemeldet': 'Not signed in',
   'Nicht gefunden': 'Not found',
+  'Dieses Update gibt es auf dem Server nicht': 'This update is not available on the server',
   'Nur JPEG-, PNG- und WebP-Bilder sind erlaubt': 'Only JPEG, PNG and WebP images are allowed',
   'Nur die Person, der etwas geschuldet wird, kann das bestätigen':
     'Only the person who is owed something can confirm this',

@@ -13,6 +13,7 @@ import {
 import type { AppEnv } from './http/types.js';
 import { localizeError } from './i18n/errors.js';
 import { requestLocale } from './i18n/request.js';
+import { appUpdateRoutes } from './modules/appupdate/routes.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { betRoutes } from './modules/bets/routes.js';
 import { checkinRoutes } from './modules/checkins/routes.js';
@@ -106,6 +107,7 @@ export function createApp(ctx: AppContext): OpenAPIHono<AppEnv> {
   api.route('/', notificationRoutes(ctx));
   api.route('/', nudgeRoutes(ctx));
   api.route('/', exportRoutes(ctx));
+  api.route('/', appUpdateRoutes(ctx));
   root.route('/api/v1', api);
 
   root.openAPIRegistry.registerComponent('securitySchemes', 'cookieAuth', {

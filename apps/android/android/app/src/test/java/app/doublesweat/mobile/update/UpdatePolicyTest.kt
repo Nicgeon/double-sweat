@@ -43,6 +43,16 @@ class UpdatePolicyTest {
     }
 
     @Test
+    fun yourOwnServerNeedsOnlyHttpsWithoutCredentials() {
+        for (url in listOf("https://sweat.example.org/api/v1/app/updates/double-sweat-0.3.0-fcm.apk", "https://192.0.2.7:8443/x")) {
+            assertTrue(url, UpdatePolicy.isHttpsUrl(url))
+        }
+        for (url in listOf("http://sweat.example.org/x", "https://user:pw@sweat.example.org/x", "ftp://sweat.example.org/x", "sweat.example.org/x", "https://", "", "file:///data/x")) {
+            assertFalse(url, UpdatePolicy.isHttpsUrl(url))
+        }
+    }
+
+    @Test
     fun fileNamesAreTheOnesOfTheWorkflowOnly() {
         for (name in listOf("double-sweat-0.3.0.apk", "double-sweat-0.3.0-rc.2.apk", "double-sweat-1.12.3-fcm.apk", "double-sweat-0.3.0-rc.2-fcm.apk")) {
             assertTrue(name, UpdatePolicy.isAllowedFileName(name))

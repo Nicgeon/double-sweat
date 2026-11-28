@@ -1,5 +1,8 @@
+import { createHash } from 'node:crypto';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
-import { APP_BASE, BASE } from '../playwright.config';
+import { APP_BASE, BASE, DATA_DIR } from '../playwright.config';
 import { Api, nextIp, PASSWORD, SETUP_TOKEN, uniqueEmail } from './helpers';
 
 // Native-Build (Android-App) im Browser: Capacitor-Plugins fallen auf ihre Web-Varianten zurück
@@ -428,6 +431,100 @@ test('App-Update: neue Version finden, laden mit Fortschritt, dem Installer übe
   expect(problems).toEqual([]);
 });
 
+// ----- App-Update vom eigenen Server -----
+
+/** Legt APK-Dateien in den Update-Ordner des Testservers und räumt danach wieder auf (alle Tests teilen sich den Server). */
+async function withServerApks(files: Record<string, string>, run: () => Promise<void>) {
+  const dir = join(DATA_DIR, 'app-update');
+  mkdirSync(dir, { recursive: true });
+  for (const [name, content] of Object.entries(files)) writeFileSync(join(dir, name), content);
+  try {
+    await run();
+  } finally {
+    for (const name of Object.keys(files)) rmSync(join(dir, name), { force: true });
+  }
+}
+
+test('App-Update vom eigenen Server: die FCM-Variante lädt von dort, GitHub wird nicht gefragt', async ({
+  browser,
+}) => {
+  const content = 'apk-inhalt-der-fcm-variante';
+  const sha = createHash('sha256').update(content).digest('hex');
+  await withServerApks({ 'double-sweat-99.0.0-fcm.apk': content }, async () => {
+    const { page, problems } = await appPage(browser);
+    const hits = await fakeUpdate(page, [release('v99.5.0')], { flavor: 'fcm' });
+    await registerInApp(page);
+    await openUpdatePage(page);
+
+    const card = page.getByRole('region', { name: 'Version 99.0.0 ist verfügbar' });
+    await expect(card).toBeVisible();
+    await expect(card.getByText('Dein Server stellt dieses Update bereit.')).toBeVisible();
+    await expect(card.getByRole('link', { name: 'Release auf GitHub ansehen' })).toHaveCount(0);
+    await expect(page.getByText(/GitHub ist nicht beteiligt/)).toBeVisible();
+
+    await card.getByRole('button', { name: /Herunterladen und installieren/ }).click();
+    await expect(page.getByText('Android fragt jetzt nach der Bestätigung')).toBeVisible();
+    const state = await updateState(page);
+    expect(state.installs).toBe(1);
+    const [download] = state.downloads as {
+      url: string;
+      name: string;
+      sha256: string;
+      bearer: string;
+    }[];
+    // Adresse des eigenen Servers, Prüfsumme des Servers, Zugangstoken der Anmeldung (nicht mehr)
+    expect(download).toMatchObject({
+      url: `${BASE}/api/v1/app/updates/double-sweat-99.0.0-fcm.apk`,
+      name: 'double-sweat-99.0.0-fcm.apk',
+      sha256: sha,
+    });
+    expect(download?.bearer).toMatch(/\S{20,}/);
+    const stored = JSON.parse(
+      (await page.evaluate(() => localStorage.getItem('ds_native_auth'))) ?? '{}',
+    );
+    expect(download?.bearer).toBe(stored.access);
+    // Mit genau diesem Token liefert der Server die Datei wirklich aus; ohne Token nicht
+    const ok = await fetch(download?.url ?? '', {
+      headers: { authorization: `Bearer ${download?.bearer}` },
+    });
+    expect(ok.status).toBe(200);
+    expect(await ok.text()).toBe(content);
+    expect((await fetch(download?.url ?? '')).status).toBe(401);
+    expect(hits.n).toBe(0);
+    expect(problems).toEqual([]);
+  });
+});
+
+test('App-Update vom eigenen Server: ist nichts Neueres da, bleibt es dabei (GitHub wird nicht gefragt)', async ({
+  browser,
+}) => {
+  await withServerApks({ 'double-sweat-0.0.1-fcm.apk': 'alt' }, async () => {
+    const { page, problems } = await appPage(browser);
+    const hits = await fakeUpdate(page, [release('v99.0.0')], { flavor: 'fcm' });
+    await registerInApp(page);
+    await openUpdatePage(page);
+    await expect(page.getByText('Die App ist aktuell.')).toBeVisible();
+    await expect(page.getByRole('region', { name: /ist verfügbar/ })).toHaveCount(0);
+    expect(hits.n).toBe(0);
+    expect(problems).toEqual([]);
+  });
+});
+
+test('App-Update: hat der Server nur die andere Variante, gilt GitHub', async ({ browser }) => {
+  await withServerApks({ 'double-sweat-99.0.0.apk': 'standard' }, async () => {
+    const { page, problems } = await appPage(browser);
+    // Die App ist die FCM-Variante, der Server bietet nur die Standard-Variante an
+    const hits = await fakeUpdate(page, [release('v99.0.0')], { flavor: 'fcm' });
+    await registerInApp(page);
+    await openUpdatePage(page);
+    await expect(page.getByRole('region', { name: 'Version 99.0.0 ist verfügbar' })).toBeVisible();
+    await expect(page.getByText('Dein Server stellt dieses Update bereit.')).toHaveCount(0);
+    await expect(page.getByText('Selbst installieren')).toBeVisible(); // GitHub hat keine FCM-Datei
+    expect(hits.n).toBeGreaterThan(0);
+    expect(problems).toEqual([]);
+  });
+});
+
 test('App-Update: aktuell, dann findet die Vorabversion erst mit dem Schalter', async ({
   browser,
 }) => {
@@ -569,6 +666,7 @@ test('Englisch: App-Update ist übersetzt', async ({ browser }) => {
   await page.goto('/profile/appearance');
   await page.getByRole('radio', { name: 'English' }).click();
   await expect(page.getByRole('heading', { name: 'Appearance', level: 1 })).toBeVisible();
+  await expect(page.getByText('Language saved.')).toBeVisible(); // erst wenn es am Konto steht, neu laden
   await page.goto('/profile/update');
   await expect(page.getByRole('heading', { name: 'App update', level: 1 })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Version 99.0.0 is available' })).toBeVisible();

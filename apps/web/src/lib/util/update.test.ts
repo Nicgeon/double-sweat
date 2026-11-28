@@ -5,6 +5,7 @@ import {
   isNewer,
   isPrerelease,
   parseVersion,
+  pickServerUpdate,
   pickUpdate,
   releaseNotes,
   releasesUrl,
@@ -226,5 +227,75 @@ describe('pickUpdate', () => {
     expect(
       pickUpdate([release('v0.3.0')], '0.3.0-rc.2', { beta: false, flavor: 'foss' })?.version,
     ).toBe('0.3.0');
+  });
+});
+
+describe('pickServerUpdate', () => {
+  const apk = (
+    version: string,
+    flavor = 'fcm',
+    over: Partial<{ size: number; sha256: string }> = {},
+  ) => ({
+    name: `double-sweat-${version}${flavor === 'fcm' ? '-fcm' : ''}.apk`,
+    version,
+    flavor,
+    prerelease: version.includes('-'),
+    size: 5_000_000,
+    sha256: sha,
+    ...over,
+  });
+  const o = { beta: false, flavor: 'fcm', origin: 'https://sweat.example.org' };
+
+  it('wählt das neueste Update der eigenen Variante und lädt vom Server selbst', () => {
+    const { offered, info } = pickServerUpdate(
+      [apk('0.3.0'), apk('0.4.0'), apk('0.4.0', 'foss')],
+      '0.3.0-rc.2',
+      o,
+    );
+    expect(offered).toBe(true);
+    expect(info).toEqual({
+      source: 'server',
+      version: '0.4.0',
+      prerelease: false,
+      pageUrl: null,
+      notes: [],
+      asset: {
+        name: 'double-sweat-0.4.0-fcm.apk',
+        url: 'https://sweat.example.org/api/v1/app/updates/double-sweat-0.4.0-fcm.apk',
+        size: 5_000_000,
+        sha256: sha,
+      },
+      sumsUrl: null,
+    });
+  });
+
+  it('Vorabversionen nur auf Wunsch', () => {
+    const list = [apk('0.4.0-rc.1')];
+    expect(pickServerUpdate(list, '0.3.0', o)).toEqual({ offered: true, info: null });
+    const wanted = pickServerUpdate(list, '0.3.0', { ...o, beta: true });
+    expect(wanted.info?.version).toBe('0.4.0-rc.1');
+    expect(wanted.info?.prerelease).toBe(true);
+  });
+
+  it('bietet der Server für die Variante etwas an, aber nichts Neueres, ist er trotzdem die Quelle', () => {
+    expect(pickServerUpdate([apk('0.3.0')], '0.3.0', o)).toEqual({ offered: true, info: null });
+    expect(pickServerUpdate([apk('0.2.0')], '0.3.0', o)).toEqual({ offered: true, info: null });
+  });
+
+  it('hat der Server nichts für die Variante, ist er keine Quelle (dann gilt GitHub)', () => {
+    expect(pickServerUpdate([], '0.3.0', o)).toEqual({ offered: false, info: null });
+    expect(pickServerUpdate([apk('0.4.0', 'foss')], '0.3.0', o)).toEqual({
+      offered: false,
+      info: null,
+    });
+  });
+
+  it('der Dateiname wird für die Adresse maskiert, eine unlesbare Prüfsumme bleibt leer', () => {
+    const odd = apk('0.4.0', 'fcm', { sha256: 'kaputt' });
+    const { info } = pickServerUpdate([odd], '0.3.0', { ...o, origin: 'https://s.example' });
+    expect(info?.asset?.sha256).toBeNull();
+    expect(info?.asset?.url).toBe(
+      'https://s.example/api/v1/app/updates/double-sweat-0.4.0-fcm.apk',
+    );
   });
 });

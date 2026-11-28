@@ -9,6 +9,7 @@ import { createPhotoSweeper } from './jobs/photo-sweeper.js';
 import { remindersJob } from './jobs/reminders.js';
 import { startScheduler } from './jobs/scheduler.js';
 import { settleWeeksJob } from './jobs/settle-weeks.js';
+import { ensureUpdateDir } from './modules/appupdate/service.js';
 import { systemClock } from './util/clock.js';
 
 function main(): void {
@@ -30,6 +31,7 @@ function main(): void {
   if (offset !== 0) {
     ctx.log.warn('dev_clock_offset_active', { hours: offset / 3_600_000 });
   }
+  ensureUpdateDir(config.appUpdateDir);
   const app = createApp(ctx);
   if (config.webDir) mountWeb(app, config.webDir);
 

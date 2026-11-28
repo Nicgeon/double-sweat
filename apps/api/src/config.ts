@@ -37,6 +37,7 @@ const envSchema = z.object({
   PUBLIC_URL: z.string().default('http://localhost:3000'),
   ALLOW_INSECURE_HTTP: bool,
   DATA_DIR: z.string().default('./data'),
+  APP_UPDATE_DIR: z.string().optional(),
   WEB_DIR: z.string().optional(),
   SIGNUP_MODE: z.enum(SIGNUP_MODES).default('token'),
   SETUP_TOKEN: z.string().optional(),
@@ -82,6 +83,8 @@ export interface Config {
   dataDir: string;
   dbPath: string;
   photosDir: string;
+  /** Ordner, aus dem der Server APKs der Android-App an angemeldete Nutzer ausliefert */
+  appUpdateDir: string;
   webDir: string | null;
   signupMode: SignupMode;
   setupToken: string | null;
@@ -313,6 +316,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     dataDir,
     dbPath: join(dataDir, 'double-sweat.db'),
     photosDir: join(dataDir, 'photos'),
+    appUpdateDir: env.APP_UPDATE_DIR ? resolve(env.APP_UPDATE_DIR) : join(dataDir, 'app-update'),
     webDir: env.WEB_DIR ? resolve(env.WEB_DIR) : null,
     signupMode: env.SIGNUP_MODE,
     setupToken,

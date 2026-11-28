@@ -27,6 +27,9 @@ class DownloaderTest {
     /** Eine Antwort des kleinen Test-Servers. */
     private class Reply(val status: Int, val data: ByteArray = ByteArray(0), val headers: Map<String, String> = emptyMap())
 
+    /** Die Kopfzeile "Authorization" der letzten Anfrage (null, wenn keine kam). */
+    @Volatile private var lastAuthorization: String? = null
+
     private val routes = mutableMapOf<String, Reply>()
 
     private fun serve(client: Socket) {
@@ -34,10 +37,18 @@ class DownloaderTest {
             val reader = it.getInputStream().bufferedReader(Charsets.ISO_8859_1)
             val path = reader.readLine()?.split(" ")?.getOrNull(1) ?: return
             // Anfragekopf bis zur Leerzeile lesen
-            while (reader.readLine()?.isNotEmpty() == true) {
-                /* weiter */
+            lastAuthorization = null
+            while (true) {
+                val line = reader.readLine()
+                if (line.isNullOrEmpty()) break
+                if (line.startsWith("Authorization:", ignoreCase = true)) lastAuthorization = line.substringAfter(':').trim()
             }
-            val reply = routes[path] ?: Reply(404)
+            val reply =
+                if (path == "/secret") {
+                    if (lastAuthorization == "Bearer geheim") Reply(200, body) else Reply(401, "no".toByteArray())
+                } else {
+                    routes[path] ?: Reply(404)
+                }
             val out = it.getOutputStream()
             val head = StringBuilder("HTTP/1.1 ${reply.status} X\r\nContent-Length: ${reply.data.size}\r\nConnection: close\r\n")
             reply.headers.forEach { (k, v) -> head.append("$k: $v\r\n") }
@@ -191,6 +202,28 @@ class DownloaderTest {
             fail("sollte scheitern")
         } catch (e: Downloader.Failure) {
             assertEquals("too_large", e.code)
+        }
+    }
+
+    @Test
+    fun sendsTheHeaderToTheServerAndNeverFollowsARedirectWithIt() {
+        val auth = Downloader(allow = { it.startsWith(base) }, maxRedirects = 0, headers = mapOf("Authorization" to "Bearer geheim"))
+        val result = auth.download("$base/secret", target(), 10_000_000)
+        assertEquals(sha, result.sha256)
+        assertEquals("Bearer geheim", lastAuthorization)
+        // Ohne das Token lehnt der Server ab
+        try {
+            downloader().download("$base/secret", File(folder.root, "x.apk"), 10_000_000)
+            fail("sollte abgelehnt werden")
+        } catch (e: Downloader.Failure) {
+            assertEquals("http", e.code)
+        }
+        // Eine Weiterleitung wird mit Token nie verfolgt: das Token ginge sonst an einen anderen Host
+        try {
+            auth.download("$base/redirect", File(folder.root, "y.apk"), 10_000_000)
+            fail("sollte scheitern")
+        } catch (e: Downloader.Failure) {
+            assertEquals("http", e.code)
         }
     }
 }

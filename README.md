@@ -390,28 +390,57 @@ Das Repository muss öffentlich sein, damit andere die Release-Dateien ohne GitH
 
 _Profil → App-Update_ sucht nach einer neueren Version, lädt sie und übergibt sie dem Installer von Android:
 
-- **Suche.** Die App fragt `api.github.com` nach den Releases des Quelltext-Repositorys (die Adresse steht in
-  `apps/web/src/lib/util/source.ts`, ein Fork prüft also seine eigenen Releases). Von selbst geschieht das beim
-  Start der App, höchstens einmal am Tag; der Schalter "Automatisch suchen" schaltet das ab, "Nach Updates suchen"
-  fragt sofort. GitHub sieht dabei die IP-Adresse; die App sendet sonst nichts, und dein Double-Sweat-Server ist nicht
-  beteiligt. Ein Abzeichen am Tab "Profil" zeigt, dass eine neuere Version da ist.
+- **Quelle.** Zuerst fragt die App **deinen Server**: Hat er APKs für ihre Variante im Update-Ordner (siehe
+  [Update vom eigenen Server](#update-vom-eigenen-server)), ist er die Quelle, und GitHub bleibt außen vor. Sonst fragt sie
+  `api.github.com` nach den Releases des Quelltext-Repositorys (die Adresse steht in `apps/web/src/lib/util/source.ts`,
+  ein Fork prüft also seine eigenen Releases).
+- **Suche.** Von selbst geschieht das beim Start der App, höchstens einmal am Tag; der Schalter "Automatisch suchen"
+  schaltet das ab, "Nach Updates suchen" fragt sofort. GitHub sieht dabei die IP-Adresse; die App sendet sonst nichts.
+  Ein Abzeichen am Tab "Profil" zeigt, dass eine neuere Version da ist.
 - **Stabil oder Vorabversion.** Ohne Wahl bekommst du nur stabile Releases, außer die installierte Version ist selbst
   eine Vorabversion (`-rc`). Der Schalter "Auch Vorabversionen" ändert das. Die Reihenfolge folgt SemVer:
   0.3.0-rc.1 < 0.3.0-rc.2 < 0.3.0.
 - **Laden und installieren.** Die App lädt die APK ihrer Variante (`double-sweat-<Version>.apk`, mit FCM
-  `…-fcm.apk`) mit Fortschrittsanzeige. Geladen wird nur von GitHub (jede Weiterleitung wird geprüft), höchstens
-  150 MB. Dann prüft sie: die **SHA-256-Prüfsumme** muss zur Angabe des Releases passen (GitHub berechnet sie für
-  jede Datei; fehlt sie, gilt die `SHA256SUMS` des Releases, ohne Prüfsumme wird nichts installiert), und die Datei
+  `…-fcm.apk`) mit Fortschrittsanzeige. Von GitHub lädt sie nur dort (jede Weiterleitung wird geprüft), von deinem
+  Server nur über HTTPS und ohne Weiterleitung (das Zugangstoken geht nur an ihn); höchstens 150 MB. Dann prüft sie: die
+  **SHA-256-Prüfsumme** muss zur Angabe der Quelle passen (GitHub berechnet sie für jede Datei; fehlt sie, gilt die
+  `SHA256SUMS` des Releases; dein Server nennt sie selbst; ohne Prüfsumme wird nichts installiert), und die Datei
   muss dasselbe **Paket mit demselben Signaturschlüssel** sein wie die installierte App und darf nicht älter sein.
   Erst dann startet der Installer von Android; die Installation bestätigst du dort selbst. Android prüft
   beim Installieren noch einmal, ein Update mit fremdem Schlüssel nimmt es nie an.
 - **Erlaubnis.** Beim ersten Mal verlangt Android, dass du Double Sweat "Unbekannte Apps installieren" erlaubst; die App
   führt dich zur Einstellung (`REQUEST_INSTALL_PACKAGES`, nur für diese Funktion). Danach tippst du auf "Jetzt installieren".
 - **Grenzen.** Der Debug-Build (`…debug`) hat ein anderes Paket als das Release und aktualisiert sich nicht. Die
-  FCM-Variante hängt nicht am Release (siehe [FCM](#fcm-google-für-geräte-ohne-unifiedpush)): Die Seite zeigt dann nur
-  die neue Version und den Link zum Release; die Datei kommt erst dann direkt in die App, wenn du im Repository die
-  Variable `PUBLISH_FCM_APK=true` setzt ([Release veröffentlichen](#release-veröffentlichen-github)). Dann liegt die
-  FCM-APK samt Firebase-Zugangsdaten und voreingestellter Serveradresse öffentlich am Release.
+  FCM-Variante hängt nicht am Release (siehe [FCM](#fcm-google-für-geräte-ohne-unifiedpush)). Für sie gibt es zwei
+  Wege: Du legst die APK auf **deinem Server** ab (nächster Abschnitt; nichts davon wird öffentlich), oder du setzt im
+  Repository die Variable `PUBLISH_FCM_APK=true` ([Release veröffentlichen](#release-veröffentlichen-github)): Dann liegt
+  die FCM-APK samt Firebase-Zugangsdaten und voreingestellter Serveradresse öffentlich am Release. Ohne beides zeigt die
+  Seite nur die neue Version und den Link zum Release.
+
+#### Update vom eigenen Server
+
+Der Server kann die APK selbst bereitstellen, auch für Varianten, die nicht öffentlich am Release hängen (die FCM-App):
+
+```bash
+./scripts/publish-apk.sh apps/android/dist/double-sweat-0.3.0-fcm.apk   # legt sie im Update-Ordner des Servers ab
+```
+
+- **Ablauf.** Das Skript kopiert die Datei per `docker cp` in `/data/app-update` im Container (`APP_UPDATE_DIR`, Standard
+  `<DATA_DIR>/app-update`; den Ordner legt der Server beim Start an). Der Server liest den Ordner bei jeder Anfrage: Nach
+  dem Kopieren zeigt _Profil → App-Update_ die neue Version, ohne Neustart. Die FCM-APK baust du mit
+  `pnpm android:apk:fcm` oder holst sie als Artefakt `apk-fcm` aus dem Lauf des Release-Workflows.
+- **Dateinamen.** Nur `double-sweat-<Version>.apk` und `double-sweat-<Version>-fcm.apk` werden angeboten (so benennt sie
+  der Workflow). Mehrere Versionen dürfen nebeneinander liegen; die App nimmt die neueste ihrer Variante. Alte löschst du mit
+  `docker exec -u root double-sweat rm /data/app-update/<Datei>`.
+- **Wer sie bekommt.** Nur angemeldete Nutzer des Servers: `GET /api/v1/app/updates` (Liste mit Größe und SHA-256) und
+  `GET /api/v1/app/updates/<Name>` (die Datei, höchstens 20 Mal pro Stunde und Konto). Es gibt keinen öffentlichen Link.
+- **Sicherheit.** Der Server kann der App nichts unterschieben: Sie installiert nur eine APK mit **demselben Paket und
+  demselben Signaturschlüssel** wie die installierte App, und Android prüft beim Installieren noch einmal. Wer den
+  Update-Ordner beschreiben kann, kann also höchstens ein echtes Update zurückhalten oder eine ältere echte Version
+  anbieten (die App lehnt Versionen unter der installierten ab).
+- **Vorteile.** Die FCM-APK mit Firebase-Konfiguration bleibt privat; die Suche geht nur an deinen Server, GitHub erfährt
+  nichts; es klappt auch, wenn GitHub nicht erreichbar ist. Hat der Server nichts für die Variante der App, gilt wie
+  bisher GitHub.
 
 ### Selbst bauen
 
@@ -521,7 +550,7 @@ Ungetestet sind deshalb: Live-Kamera und Selfie auf dem Handy (neu: Autofokus, Z
 Verteiler und Benachrichtigung), Push über FCM mit echten Google-Servern (die Serverseite ist gegen einen
 nachgebauten FCM-Dienst getestet, die Entschlüsselung gegen den Beispielwert aus RFC 8291), Deep-Links aus einem Mail- oder Chat-Programm, Teilen-Menü beim Export,
 Tastatur-Verhalten in den Formularen (etwa die feste Leiste im Check-in), der Zurück-Knopf des Handys, Health Connect
-mit echten Daten einer Uhr (Berechtigungsfenster, Datenschutzhinweis, Lesen der Trainings), das Update in der App auf dem Handy (Download von GitHub, Erlaubnis "Unbekannte Apps installieren", Installer von Android; die Prüfungen und der Download selbst sind gegen einen lokalen Server getestet, die Oberfläche gegen vorgespielte Releases), Verhalten nach Neustart des Handys. Erst nach diesem Test sollte der Stand
+mit echten Daten einer Uhr (Berechtigungsfenster, Datenschutzhinweis, Lesen der Trainings), das Update in der App auf dem Handy (Download von GitHub oder vom eigenen Server, Erlaubnis "Unbekannte Apps installieren", Installer von Android; die Prüfungen und der Download selbst sind gegen einen lokalen Server getestet, die Oberfläche gegen vorgespielte Releases), Verhalten nach Neustart des Handys. Erst nach diesem Test sollte der Stand
 nach `main`.
 
 ## Betrieb
@@ -669,9 +698,9 @@ Sicherheitslücke gefunden? Bitte nicht öffentlich als Issue melden, sondern pr
 - Optionale externe Berührungspunkte, alle abschaltbar: dein SMTP-Server (Mail), der Push-Dienst des
   Browser-Herstellers (nur Web Push, Inhalt verschlüsselt), dein ntfy-Server (UnifiedPush), Google Firebase Cloud
   Messaging (nur mit FCM-Build und `FCM_ENABLED`, Inhalt Ende-zu-Ende verschlüsselt).
-- **Update-Suche** (nur Android-App, abschaltbar): fragt `api.github.com` nach den Releases des Repositorys, höchstens
-  einmal am Tag. GitHub sieht dabei die IP-Adresse, übertragen wird sonst nichts; weder Konto noch Server noch
-  Check-ins sind beteiligt.
+- **Update-Suche** (nur Android-App, abschaltbar): fragt zuerst deinen eigenen Server nach APKs im Update-Ordner. Bietet er
+  keine an, fragt sie `api.github.com` nach den Releases des Repositorys, höchstens einmal am Tag. GitHub sieht dabei die
+  IP-Adresse, übertragen wird sonst nichts; weder Konto noch Check-ins sind beteiligt.
 - **Datenexport** (`POST /api/v1/me/export`, Passwort nötig): liefert einen Einmal-Link (60 Sekunden gültig, ohne
   Sitzung nutzbar), der ein ZIP mit `data.json` und allen eigenen Fotos streamt. Enthalten sind nur die eigenen
   Daten (vom Partner nur der Anzeigename), keine Passwort-Hashes und keine Push-Zugangsdaten.

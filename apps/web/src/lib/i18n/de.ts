@@ -562,6 +562,11 @@ export const de = {
   'update.betaHint': 'Zum Testen neuer Funktionen. Sie können Fehler haben.',
   'update.privacy':
     'Die Suche fragt GitHub nach den Releases von {repo}. GitHub sieht dabei deine IP-Adresse; die App sendet sonst nichts, und dein Double-Sweat-Server ist nicht beteiligt.',
+  'update.fromServer': 'Dein Server stellt dieses Update bereit.',
+  'update.privacyServer':
+    'Die Suche und der Download gehen an deinen Double-Sweat-Server. GitHub ist nicht beteiligt.',
+  'update.privacyServerHint':
+    'Stellt dein Server die App bereit (Ordner app-update), fragt die App stattdessen nur ihn.',
   'update.err.check':
     'Die Suche nach Updates hat nicht geklappt. Prüfe die Verbindung und versuche es später noch einmal.',
   'update.err.source':

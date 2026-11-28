@@ -32,6 +32,19 @@ object UpdatePolicy {
         return host in HOSTS || host.endsWith(".githubusercontent.com")
     }
 
+    /**
+     * Für einen Download vom eigenen Server (mit Zugangstoken): irgendein HTTPS-Host, ohne Zugangsdaten in der Adresse.
+     * Der Server ist der, bei dem die Person angemeldet ist; Weiterleitungen gibt es dabei nie (das Token geht nur dorthin).
+     */
+    fun isHttpsUrl(raw: String): Boolean {
+        val uri = try {
+            URI(raw)
+        } catch (e: Exception) {
+            return false
+        }
+        return uri.scheme == "https" && uri.userInfo == null && !uri.host.isNullOrBlank()
+    }
+
     private val FILE_NAME = Regex("^double-sweat-[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.]+)?(-fcm)?\\.apk$")
 
     /** Der Name der Release-Datei, wie ihn der Workflow vergibt; so kann er nie aus dem Ordner der Updates ausbrechen. */

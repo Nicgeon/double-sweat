@@ -79,6 +79,7 @@
             <div class="stack stack--tight">
               <h2 class="ds-card__title" id="update-available">{t('update.available', { version: info.version })}</h2>
               {#if info.prerelease}<p class="small muted">{t('update.prerelease')}</p>{/if}
+              {#if info.source === 'server'}<p class="small muted">{t('update.fromServer')}</p>{/if}
             </div>
             {#if info.notes.length > 0}
               <div class="stack stack--tight">
@@ -112,7 +113,7 @@
             {:else}
               <Banner tone="info" title={t('update.manualTitle')}>{t('update.manualBody')}</Banner>
             {/if}
-            <Button variant="ghost" size="sm" href={info.pageUrl}>{t('update.openRelease')}</Button>
+            {#if info.pageUrl}<Button variant="ghost" size="sm" href={info.pageUrl}>{t('update.openRelease')}</Button>{/if}
           </section>
         {/if}
 
@@ -125,7 +126,11 @@
           </div>
         </div>
 
-        {#if repo}<p class="small muted">{t('update.privacy', { repo: `${repo.owner}/${repo.repo}` })}</p>{/if}
+        {#if u.source === 'server'}
+          <p class="small muted">{t('update.privacyServer')}</p>
+        {:else if repo}
+          <p class="small muted">{t('update.privacy', { repo: `${repo.owner}/${repo.repo}` })} {t('update.privacyServerHint')}</p>
+        {/if}
       {/if}
     {/if}
   </div>

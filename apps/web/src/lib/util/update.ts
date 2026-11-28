@@ -77,11 +77,13 @@ export interface GithubRelease {
 }
 
 export interface UpdateInfo {
+  /** Woher das Update kommt: von GitHub oder vom eigenen Server */
+  source: 'github' | 'server';
   /** Versionsnummer ohne "v" */
   version: string;
   prerelease: boolean;
-  /** Seite des Releases bei GitHub */
-  pageUrl: string;
+  /** Seite des Releases bei GitHub (null bei einem Update vom eigenen Server) */
+  pageUrl: string | null;
   /** Die Zeilen unter "Änderungen" aus dem Text des Releases */
   notes: string[];
   /** Die APK dieser App-Variante, falls das Release sie enthält (sonst nur der Hinweis auf die Release-Seite) */
@@ -156,6 +158,7 @@ export function pickUpdate(
   const asset = release.assets.find((a) => a.name === wanted);
   const sums = release.assets.find((a) => a.name === 'SHA256SUMS');
   return {
+    source: 'github',
     version,
     prerelease: release.prerelease,
     pageUrl: release.html_url,
@@ -169,5 +172,54 @@ export function pickUpdate(
         }
       : null,
     sumsUrl: sums?.browser_download_url ?? null,
+  };
+}
+
+/** Eine APK, die der eigene Server anbietet (`GET /api/v1/app/updates`). */
+export interface ServerApk {
+  name: string;
+  version: string;
+  flavor: string;
+  prerelease: boolean;
+  size: number;
+  sha256: string;
+}
+
+/**
+ * Wählt aus dem Angebot des eigenen Servers das neueste Update für diese App-Variante. `offered` sagt, ob der Server
+ * für die Variante überhaupt etwas bereithält (auch nichts Neueres): Dann ist er die Quelle und GitHub bleibt außen vor.
+ * Der Download-Pfad ist immer der Server selbst (`origin`).
+ */
+export function pickServerUpdate(
+  list: ServerApk[],
+  current: string,
+  options: { beta: boolean; flavor: string; origin: string },
+): { offered: boolean; info: UpdateInfo | null } {
+  const mine = list.filter((a) => a.flavor === options.flavor && parseVersion(a.version));
+  let best: { apk: ServerApk; version: Version } | null = null;
+  for (const apk of mine) {
+    if ((apk.prerelease || isPrerelease(apk.version)) && !options.beta) continue;
+    const version = parseVersion(apk.version);
+    if (!version || !isNewer(apk.version, current)) continue;
+    if (!best || compareVersions(version, best.version) > 0) best = { apk, version };
+  }
+  if (!best) return { offered: mine.length > 0, info: null };
+  const { apk } = best;
+  return {
+    offered: true,
+    info: {
+      source: 'server',
+      version: apk.version,
+      prerelease: isPrerelease(apk.version),
+      pageUrl: null,
+      notes: [],
+      asset: {
+        name: apk.name,
+        url: `${options.origin}/api/v1/app/updates/${encodeURIComponent(apk.name)}`,
+        size: apk.size,
+        sha256: shaOf(`sha256:${apk.sha256}`),
+      },
+      sumsUrl: null,
+    },
   };
 }

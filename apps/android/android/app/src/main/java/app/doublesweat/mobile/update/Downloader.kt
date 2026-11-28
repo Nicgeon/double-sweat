@@ -14,6 +14,8 @@ import java.security.MessageDigest
 class Downloader(
     private val allow: (String) -> Boolean = UpdatePolicy::isAllowedUrl,
     private val maxRedirects: Int = 5,
+    /** Zusätzliche Kopfzeilen jeder Anfrage (etwa das Zugangstoken beim Server). Mit Token gehören keine Weiterleitungen dazu. */
+    private val headers: Map<String, String> = emptyMap(),
 ) {
     /** `code` ist für die Oberfläche gedacht (die erklärt es in der Sprache der Person). */
     class Failure(val code: String, message: String) : Exception(message)
@@ -29,6 +31,7 @@ class Downloader(
             conn.connectTimeout = 15_000
             conn.readTimeout = 30_000
             conn.setRequestProperty("Accept", "application/octet-stream")
+            headers.forEach { (name, value) -> conn.setRequestProperty(name, value) }
             val status = conn.responseCode
             when (status) {
                 HttpURLConnection.HTTP_OK -> return conn

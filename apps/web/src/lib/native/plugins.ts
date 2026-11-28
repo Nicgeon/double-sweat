@@ -118,9 +118,14 @@ export interface AppUpdatePlugin {
     url: string;
     /** Dateiname im Release, wie ihn der Workflow vergibt */
     name: string;
-    /** SHA-256 aus den Angaben von GitHub; fehlt sie, gilt `sumsUrl` */
+    /** SHA-256 aus den Angaben von GitHub oder des Servers; fehlt sie, gilt `sumsUrl` */
     sha256?: string;
     sumsUrl?: string;
+    /**
+     * Zugangstoken für einen Download vom eigenen Server (dann ist `url` dessen Adresse, ohne Weiterleitungen, und die
+     * Prüfsumme Pflicht). Ohne Token darf nur von GitHub geladen werden.
+     */
+    bearer?: string;
   }): Promise<{ bytes: number; sha256: string }>;
   cancel(): Promise<void>;
   install(): Promise<{ started: boolean; needsPermission: boolean }>;

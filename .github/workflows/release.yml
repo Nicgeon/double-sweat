@@ -22,7 +22,8 @@ name: Release
 #   APK_CERT_SHA256                                               erwarteter Zertifikat-Fingerabdruck (empfohlen)
 #   DS_SERVER_LOCK                                                "true": die FCM-App wechselt den Server nie (sonst nur ein Vorschlag)
 #   PUBLISH_FCM_APK                                               "true": die FCM-APK kommt auch ans Release (öffentlich!), damit sich
-#                                                                 die FCM-App selbst aktualisieren kann; sonst nur als Artefakt
+#                                                                 die FCM-App selbst aktualisieren kann; sonst nur als Artefakt.
+#                                                                 Privater Weg: scripts/publish-apk.sh legt sie auf deinem Server ab
 #
 # Das Release enthält nur die Standard-Variante (foss, ohne Google-Dienste). Die FCM-Variante hängt am eigenen
 # Firebase-Projekt, nützt anderen also nichts: Sie entsteht nur, wenn GOOGLE_SERVICES_JSON gesetzt ist, und bleibt ein

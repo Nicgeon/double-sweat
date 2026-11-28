@@ -555,6 +555,11 @@ export const en: Record<MessageKey, string> = {
   'update.betaHint': 'For trying new features. They may have bugs.',
   'update.privacy':
     'The check asks GitHub for the releases of {repo}. GitHub sees your IP address while doing so; the app sends nothing else, and your Double Sweat server is not involved.',
+  'update.fromServer': 'Your server provides this update.',
+  'update.privacyServer':
+    'The check and the download go to your Double Sweat server. GitHub is not involved.',
+  'update.privacyServerHint':
+    'If your server provides the app (folder app-update), the app asks only the server instead.',
   'update.err.check':
     'Checking for updates did not work. Check the connection and try again later.',
   'update.err.source': 'This app has no GitHub address to check for updates.',

@@ -75,8 +75,12 @@ class AppUpdatePlugin : Plugin() {
         val name = call.getString("name").orEmpty()
         val sumsUrl = call.getString("sumsUrl")
         val given = UpdatePolicy.normalizeSha(call.getString("sha256"))
+        // Mit Zugangstoken kommt die Datei vom eigenen Server der Person: nur HTTPS, keine Weiterleitung, Prüfsumme Pflicht
+        val bearer = call.getString("bearer")?.takeIf { it.isNotBlank() }
         if (!supported) return call.reject("Im Test-Build gibt es kein Update", "unsupported")
-        if (!UpdatePolicy.isAllowedUrl(url)) return call.reject("Adresse nicht erlaubt", "url_not_allowed")
+        if (bearer == null && !UpdatePolicy.isAllowedUrl(url)) return call.reject("Adresse nicht erlaubt", "url_not_allowed")
+        if (bearer != null && !UpdatePolicy.isHttpsUrl(url)) return call.reject("Adresse nicht erlaubt", "url_not_allowed")
+        if (bearer != null && given == null) return call.reject("Keine Prüfsumme zum Update", "no_checksum")
         if (!UpdatePolicy.isAllowedFileName(name)) return call.reject("Dateiname nicht erlaubt", "invalid_name")
         // Eine FCM-App darf keine Standard-APK installieren (und umgekehrt): anderes Paket, nicht ein Update
         if (UpdatePolicy.flavorOf(name) != BuildConfig.FLAVOR) return call.reject("Falsche Variante", "wrong_flavor")
@@ -89,7 +93,16 @@ class AppUpdatePlugin : Plugin() {
                 try {
                     val result =
                         withContext(Dispatchers.IO) {
-                            val downloader = Downloader()
+                            val downloader =
+                                if (bearer != null) {
+                                    Downloader(
+                                        allow = UpdatePolicy::isHttpsUrl,
+                                        maxRedirects = 0,
+                                        headers = mapOf("Authorization" to "Bearer $bearer"),
+                                    )
+                                } else {
+                                    Downloader()
+                                }
                             val expected = given ?: sumsUrl?.let {
                                 if (!UpdatePolicy.isAllowedUrl(it)) {
                                     throw Downloader.Failure("url_not_allowed", "Adresse nicht erlaubt")

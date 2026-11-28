@@ -11,7 +11,7 @@ export interface UpdateFake {
   /** Der Download scheitert mit diesem Code */
   failWith?: string;
   /** Aufrufe, die die Oberfläche gemacht hat (für die Tests) */
-  downloads?: { url: string; name: string; sha256?: string; sumsUrl?: string }[];
+  downloads?: { url: string; name: string; sha256?: string; sumsUrl?: string; bearer?: string }[];
   installs?: number;
   settings?: number;
   cancels?: number;
@@ -39,7 +39,13 @@ export class AppUpdateWeb extends WebPlugin implements AppUpdatePlugin {
     };
   }
 
-  async download(options: { url: string; name: string; sha256?: string; sumsUrl?: string }) {
+  async download(options: {
+    url: string;
+    name: string;
+    sha256?: string;
+    sumsUrl?: string;
+    bearer?: string;
+  }) {
     const f = this.fake();
     if (!f) throw Object.assign(new Error('unsupported'), { code: 'unsupported' });
     f.downloads = [...(f.downloads ?? []), options];

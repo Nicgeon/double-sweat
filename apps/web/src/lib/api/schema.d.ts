@@ -2955,7 +2955,7 @@ export interface paths {
                             } | null;
                             /** @description Einsatz deines Partners für seine laufende Woche */
                             partnerBet: string | null;
-                            /** @description Du musst jetzt deinen Einsatz festlegen (ab der ersten vollen Woche) */
+                            /** @description Du musst deinen Einsatz für diese Woche bestätigen: neu festlegen oder den der Vorwoche wiederholen (ab der ersten vollen Woche) */
                             betRequired: boolean;
                             debts: {
                                 owe: number;
@@ -3146,7 +3146,7 @@ export interface paths {
                 };
             };
         };
-        /** Eigenen Einsatz festlegen (Freitext). Er gilt ab dem Montag `from` (Standard: laufende Woche, höchstens 12 Wochen im Voraus) und bleibt gültig, bis ein späterer ihn ablöst. Ohne Einsatz wird keine Woche gewertet. */
+        /** Eigenen Einsatz festlegen (Freitext). Er gilt ab dem Montag `from` (Standard: laufende Woche, höchstens 12 Wochen im Voraus) und bleibt gültig, bis ein späterer ihn ablöst. Jede Woche gilt neu: Ohne einen für die Woche festgelegten oder wiederholten Einsatz (derselbe Text noch einmal) wird die Woche nicht gewertet. */
         put: {
             parameters: {
                 query?: never;
@@ -5277,6 +5277,190 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/app/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** APKs, die dieser Server für die Android-App bereithält (neueste Version zuerst; leer, wenn der Update-Ordner leer ist) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Angebotene APKs */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            updates: components["schemas"]["AppUpdate"][];
+                        };
+                    };
+                };
+                /** @description Ungültige Eingabe */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Nicht angemeldet */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Nicht erlaubt */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Nicht gefunden */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Konflikt */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Zu viele Anfragen (Retry-After beachten) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/app/updates/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Eine angebotene APK herunterladen (nur Namen aus der Liste, höchstens 20 Mal pro Stunde und Konto) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    name: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Die APK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.android.package-archive": string;
+                    };
+                };
+                /** @description Ungültige Eingabe */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Nicht angemeldet */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Nicht erlaubt */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Nicht gefunden */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Konflikt */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Zu viele Anfragen (Retry-After beachten) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5439,7 +5623,7 @@ export interface components {
                 }[];
                 displayName: string;
             } | null;
-            /** @description Du musst jetzt einen Einsatz für diese Woche festlegen (ab der ersten vollen Woche) */
+            /** @description Du musst deinen Einsatz für diese Woche bestätigen: neu festlegen oder den der Vorwoche wiederholen (ab der ersten vollen Woche) */
             required: boolean;
         };
         Debt: {
@@ -5553,6 +5737,18 @@ export interface components {
             read: boolean;
             /** @description Pfad in der App, zu dem die Mitteilung führt (null: nirgends hin) */
             link: string | null;
+        };
+        AppUpdate: {
+            /** @description Dateiname, zugleich Pfad zum Herunterladen */
+            name: string;
+            version: string;
+            /** @enum {string} */
+            flavor: "foss" | "fcm";
+            prerelease: boolean;
+            /** @description Größe in Bytes */
+            size: number;
+            /** @description SHA-256 der Datei (hex) */
+            sha256: string;
         };
     };
     responses: never;

@@ -160,7 +160,11 @@ export class TestClient {
       else this.cookies.set(name, value);
     }
     const type = res.headers.get('content-type') ?? '';
-    if (type.startsWith('image/') || type.startsWith('application/zip')) {
+    if (
+      type.startsWith('image/') ||
+      type.startsWith('application/zip') ||
+      type.startsWith('application/vnd.android.package-archive')
+    ) {
       return {
         status: res.status,
         body: Buffer.from(await res.arrayBuffer()),
