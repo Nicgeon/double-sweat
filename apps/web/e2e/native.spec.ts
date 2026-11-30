@@ -650,7 +650,9 @@ test('App-Update: automatische Suche ist abschaltbar, die Wahl bleibt', async ({
     'aria-checked',
     'false',
   );
-  // Ohne die automatische Suche fragt der Start nichts; nur der Besuch der Seite und "Nach Updates suchen" tun es
+  // Ohne die automatische Suche fragt der Start nichts; nur der Besuch der Seite und "Nach Updates suchen" tun es.
+  // Die Seite sucht beim Öffnen selbst: erst deren Antwort abwarten, sonst zählt sie auf langsamen Rechnern zu spät
+  await expect(page.getByText('Die App ist aktuell.')).toBeVisible();
   const before = hits.n;
   await page.getByRole('link', { name: 'Zurück' }).first().click();
   await page.waitForTimeout(3500);
