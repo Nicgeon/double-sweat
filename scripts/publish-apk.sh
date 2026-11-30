@@ -47,23 +47,44 @@ upload() {
   file="$1"
   name="$2"
   sha="$(sha256sum "$file" | cut -d' ' -f1)"
+  answer="$(mktemp)"
   try=1
   while :; do
-    if answer="$(curl --fail-with-body -sS --max-time 600 -X PUT "$URL/api/v1/app/updates/$name" \
+    # curl meldet nur den Statuscode: So lässt sich ein Fehler der Einrichtung von einem Netzproblem unterscheiden
+    code="$(curl -sS --max-time 600 -o "$answer" -w '%{http_code}' -X PUT "$URL/api/v1/app/updates/$name" \
       -H "Authorization: Bearer $DS_UPDATE_TOKEN" \
       -H "X-Checksum-Sha256: $sha" \
       -H "Content-Type: application/vnd.android.package-archive" \
-      --data-binary "@$file" 2>&1)"; then
-      return 0
-    fi
-    # Was der Server geantwortet hat (etwa "Die Datei ist keine APK"), hilft bei der Suche nach dem Fehler
-    echo "$answer" | head -c 300 >&2
-    echo >&2
+      --data-binary "@$file" 2>/dev/null || true)"
+    case "$code" in
+      201)
+        rm -f "$answer"
+        return 0
+        ;;
+      401)
+        echo "Der Server lehnt das Token ab (401): DS_UPDATE_TOKEN weicht von APP_UPDATE_TOKEN in der .env des Servers ab." >&2
+        rm -f "$answer"
+        return 1
+        ;;
+      404)
+        echo "Der Server kennt das Hochladen nicht oder hat es ausgeschaltet (404). Läuft er mit einem Image ab 0.3.0-rc.3 (docker compose pull; bei DS_IMAGE=…:latest gibt es nur stabile Versionen, nimm :beta) und steht APP_UPDATE_TOKEN in seiner .env (danach docker compose up -d)?" >&2
+        rm -f "$answer"
+        return 1
+        ;;
+      400 | 413)
+        echo "Der Server nimmt $name nicht an ($code): $(head -c 300 "$answer")" >&2
+        [ "$code" = 413 ] && echo "Ein Reverse-Proxy vor dem Server erlaubt vielleicht zu kleine Uploads (die APK ist rund 6 MB groß)." >&2
+        rm -f "$answer"
+        return 1
+        ;;
+    esac
+    # Alles andere (kein Antwortcode, 5xx, 429): vermutlich vorübergehend, neu versuchen
     if [ "$try" -ge "$RETRIES" ]; then
-      echo "Hochladen von $name ist nach $try Versuchen gescheitert (Server erreichbar? Token richtig? Hochladen eingeschaltet: APP_UPDATE_TOKEN?)." >&2
+      echo "Hochladen von $name ist nach $try Versuchen gescheitert (Antwort: ${code:-keine}; Server erreichbar?)." >&2
+      rm -f "$answer"
       return 1
     fi
-    echo "Versuch $try von $RETRIES für $name fehlgeschlagen, neuer Versuch in ${WAIT} Sekunden." >&2
+    echo "Versuch $try von $RETRIES für $name fehlgeschlagen (Antwort: ${code:-keine}), neuer Versuch in ${WAIT} Sekunden." >&2
     try=$((try + 1))
     sleep "$WAIT"
   done
