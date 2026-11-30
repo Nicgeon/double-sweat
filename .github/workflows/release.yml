@@ -246,10 +246,18 @@ jobs:
         id: ziel
         run: |
           set -eu
-          if [ -z "$DS_UPDATE_URL" ] || [ -z "$DS_UPDATE_TOKEN" ]; then
-            echo "Kein Server eingerichtet (Secret DS_UPDATE_TOKEN und DS_UPDATE_URL oder DS_SERVER_URL): Die APK wird nicht hochgeladen."
-          else
+          # Beides fehlt: gewollt, nichts zu tun. Nur eins fehlt: fast sicher ein Versehen, dann sagt der Lauf, was fehlt.
+          fehlt=""
+          [ -n "$DS_UPDATE_TOKEN" ] || fehlt="Secret DS_UPDATE_TOKEN"
+          if [ -z "$DS_UPDATE_URL" ]; then
+            fehlt="${fehlt:+$fehlt und }die Serveradresse (Secret DS_UPDATE_URL oder DS_SERVER_URL)"
+          fi
+          if [ -z "$fehlt" ]; then
             echo "aktiv=true" >> "$GITHUB_OUTPUT"
+          elif [ -z "$DS_UPDATE_TOKEN" ] && [ -z "$DS_UPDATE_URL" ]; then
+            echo "Kein Server eingerichtet: Die APK wird nicht hochgeladen."
+          else
+            echo "::warning::Die APK wird nicht auf den Server hochgeladen: Es fehlt $fehlt (als Repository-Secret unter Settings → Secrets and variables → Actions)."
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.ziel.outputs.aktiv == 'true'
