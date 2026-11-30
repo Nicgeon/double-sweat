@@ -18,9 +18,16 @@ class PushPayloadTest {
 
     @Test
     fun readsAllKindsOfMessagesTheServerSends() {
-        for (type in listOf("checkin", "goal_reached", "reaction", "bet_set", "debt_redeemed", "reward_received", "week_result", "streak_broken", "partner_joined")) {
+        for (type in listOf("checkin", "goal_reached", "reaction", "bet_set", "debt_redeemed", "reward_received", "week_result", "streak_broken", "partner_joined", "app_update", "app_update_beta")) {
             assertEquals(type, parse("""{"type":"$type","title":"a","body":"b"}""").type)
         }
+    }
+
+    @Test
+    fun theUpdateMessageOpensTheUpdatePage() {
+        val p = parse("""{"type":"app_update","title":"Double Sweat","body":"Version 0.3.0 der App ist da.","url":"/profile/update"}""")
+        assertEquals("app_update", p.type)
+        assertEquals("/profile/update", p.url)
     }
 
     @Test

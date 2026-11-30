@@ -257,14 +257,18 @@ Wochenziel erfüllt, stattdessen "Ben hat das Wochenziel erreicht."; nur der ers
 Belohnung erhalten"), Änderungen an Einsatz und Belohnung, der Beitritt des Partners und die **Serie**: Ab zwei Wochen
 in Folge nennt die Abend-Erinnerung, dass eure Serie auf dem Spiel steht. Bei 2, 4, 8, 12, 26 und 52 Wochen (danach
 alle 52) gratuliert der Server beiden. Reißt eine Serie von mindestens zwei Wochen, bekommen beide eine kurze Info
-mit der bisherigen Länge. Die Texte bleiben kurz und neutral (kein Betrag, keine Trainingsart, keine Notiz).
+mit der bisherigen Länge. Dazu kommt, wenn dein Server die App bereitstellt, die Meldung **neue Version der App**
+(siehe [Update vom eigenen Server](#update-vom-eigenen-server)). Die Texte bleiben kurz und neutral (kein Betrag,
+keine Trainingsart, keine Notiz).
 
 **Postfach und Einstellungen.** Jede Mitteilung landet im **Postfach** (Glocke, "Benachrichtigungen"), nach Tagen
 gruppiert, ungelesen markiert. Ein Tipp führt zur passenden Stelle: Check-in und Reaktion öffnen das Foto,
 Anstupser und Erinnerung den Check-in, Einsatz, Schuld und Belohnung die Abmachung, Wochenergebnis und Serie den
 Verlauf. Unter **Profil → Benachrichtigungen** schaltest du pro Art ab, was als Push kommt: Abend-Erinnerung (mit
-Uhrzeit), Anstupser, Check-ins des Partners, Reaktionen, Änderungen an der Abmachung, Wochenergebnis und Serie. Das
-Postfach schreibt immer alles mit; abgeschaltet wird nur der Push (die Abend-Erinnerung entsteht dann gar nicht).
+Uhrzeit), Anstupser, Check-ins des Partners, Reaktionen, Änderungen an der Abmachung, Wochenergebnis und Serie, in der
+Android-App außerdem **Neue Version der App** (Standard an) und **Auch Vorabversionen** (Standard aus). Das Postfach
+schreibt immer alles mit; abgeschaltet wird nur der Push (die Abend-Erinnerung und die Meldungen über neue App-Versionen
+entstehen dann gar nicht).
 Beitritt und Auflösung des Teams kommen immer an. Standard: alles an. Per API: `PATCH /api/v1/me` mit
 `{"notifications": {"nudge": false}}`; `GET /api/v1/notifications` liefert je Eintrag `link` (Pfad in der App).
 
@@ -444,7 +448,15 @@ selbst hoch (nächster Punkt).
   `APP_UPDATE_MAX_MB` (Standard 150), mit optionaler Prüfsumme im Header `X-Checksum-Sha256`. Die Datei wird erst vollständig
   geschrieben und dann atomar abgelegt; höchstens 30 Versuche pro Stunde und Adresse. Danach löscht der Server alte
   Versionen: je Variante bleiben die `APP_UPDATE_KEEP` neuesten (Standard 3).
-- **Wer sie bekommt.** Nur angemeldete Nutzer des Servers: `GET /api/v1/app/updates` (Liste mit Größe und SHA-256) und
+- **Mitteilung.** Nach der letzten Datei eines Uploads sagt der Server den Nutzern der App Bescheid: Mitteilung im Postfach
+  und Push ("Version 0.3.0 der App ist da. Tippe, um sie zu installieren."), ein Tipp öffnet _Profil → App-Update_. Sie
+  geht an Konten mit Push über UnifiedPush oder FCM (also mit der App, nicht an Browser-Nutzer), **einmal je Version und
+  Person** (die zweite Variante derselben Version und ein erneuter Lauf melden nichts noch einmal) und nur für die neueste
+  Version im Ordner. Stabile Versionen bekommen alle, die "Neue Version der App" nicht abgeschaltet haben; **Vorabversionen**
+  nur, wer "Auch Vorabversionen" in _Benachrichtigungen_ eingeschaltet hat (alle anderen bekommen dann nicht einmal einen
+  Postfach-Eintrag). Das Skript löst sie über die Kopfzeile `X-Update-Announce: 1` bei der letzten Datei aus; ein einzelner
+  Upload ohne diese Kopfzeile bleibt still, und `DS_UPDATE_ANNOUNCE=0` schaltet sie im Skript ab.
+- **Wer die Datei bekommt.** Nur angemeldete Nutzer des Servers: `GET /api/v1/app/updates` (Liste mit Größe und SHA-256) und
   `GET /api/v1/app/updates/<Name>` (die Datei, höchstens 20 Mal pro Stunde und Konto). Es gibt keinen öffentlichen Link.
 - **Sicherheit.** Das Token kann nur Dateien in den Update-Ordner legen, nichts sonst. Selbst wenn es gestohlen wird, kann
   niemand der App etwas unterschieben: Sie installiert nur eine APK mit **demselben Paket und demselben Signaturschlüssel**

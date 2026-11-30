@@ -12,12 +12,14 @@ export const NOTIFICATION_SETTINGS = [
   'agreement', // Änderungen an Einsatz und Belohnung, Einlösungen
   'result', // Wochenergebnis und was daraus folgt (Schuld, Belohnung)
   'streak', // Serie: Meilensteine und gerissene Serie
+  'update', // Neue stabile Version der Android-App, wenn der Server sie bereitstellt
+  'updateBeta', // Neue Vorabversion der Android-App (zum Testen)
 ] as const;
 
 export type NotificationSetting = (typeof NOTIFICATION_SETTINGS)[number];
 export type NotificationPrefs = Record<NotificationSetting, boolean>;
 
-/** Ohne eigene Wahl kommt alles an (so war es vor den Einstellungen, neue Arten sind ebenfalls an). */
+/** Ohne eigene Wahl kommt alles an (so war es vor den Einstellungen, neue Arten sind ebenfalls an), außer Vorabversionen. */
 export const DEFAULT_PREFS: NotificationPrefs = {
   reminder: true,
   nudge: true,
@@ -26,6 +28,9 @@ export const DEFAULT_PREFS: NotificationPrefs = {
   agreement: true,
   result: true,
   streak: true,
+  update: true,
+  // Vorabversionen sind nur etwas für Tester: ohne eigene Wahl kommen sie nicht
+  updateBeta: false,
 };
 
 /** Zu welcher Einstellung gehört eine Art? null = immer per Push (Team-Ereignisse, Test). */
@@ -45,6 +50,8 @@ export const SETTING_OF: Record<NotificationType, NotificationSetting | null> = 
   week_result: 'result',
   streak_milestone: 'streak',
   streak_broken: 'streak',
+  app_update: 'update',
+  app_update_beta: 'updateBeta',
   partner_joined: null,
   team_dissolved: null,
   test: null,
@@ -117,6 +124,9 @@ export function linkFor(
     case 'streak_milestone':
     case 'streak_broken':
       return '/history';
+    case 'app_update':
+    case 'app_update_beta':
+      return '/profile/update';
     case 'test':
       return null;
   }

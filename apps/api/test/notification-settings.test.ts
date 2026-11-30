@@ -16,6 +16,9 @@ const ALL_ON = {
   agreement: true,
   result: true,
   streak: true,
+  update: true,
+  // Vorabversionen der App kommen nur auf Wunsch
+  updateBeta: false,
 };
 
 const webpush = (device: ReturnType<typeof newDevice>) => ({
@@ -33,7 +36,7 @@ const inbox = async (who: TestClient) =>
   }[];
 
 describe('Einstellungen pro Art von Mitteilung', () => {
-  it('ohne eigene Wahl ist alles an; Änderungen werden einzeln gespeichert und bleiben', async () => {
+  it('ohne eigene Wahl ist alles an, außer Vorabversionen der App; Änderungen werden einzeln gespeichert und bleiben', async () => {
     const env = createTestEnv();
     const { anna } = await createCouple(env);
     expect((await anna.get('/me')).body.user.notifications).toEqual(ALL_ON);
@@ -141,6 +144,8 @@ describe('Ziel einer Mitteilung', () => {
     send('week_result');
     send('streak_milestone');
     send('partner_joined');
+    send('app_update', { version: '0.3.0' });
+    send('app_update_beta', { version: '0.3.0-rc.1' });
     send('test');
     await env.ctx.idle();
     const byType = Object.fromEntries((await inbox(ben)).map((n) => [n.type, n.link]));
@@ -156,6 +161,8 @@ describe('Ziel einer Mitteilung', () => {
       week_result: '/history',
       streak_milestone: '/history',
       partner_joined: '/',
+      app_update: '/profile/update',
+      app_update_beta: '/profile/update',
       test: null,
     });
   });

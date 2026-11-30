@@ -1459,6 +1459,10 @@ export interface paths {
                             result?: boolean;
                             /** @description Serie: Meilensteine und gerissene Serie */
                             streak?: boolean;
+                            /** @description Neue Version der Android-App, wenn der Server sie bereitstellt */
+                            update?: boolean;
+                            /** @description Auch neue Vorabversionen der Android-App */
+                            updateBeta?: boolean;
                         };
                     };
                 };
@@ -5509,6 +5513,10 @@ export interface components {
             result: boolean;
             /** @description Serie: Meilensteine und gerissene Serie */
             streak: boolean;
+            /** @description Neue Version der Android-App, wenn der Server sie bereitstellt */
+            update: boolean;
+            /** @description Auch neue Vorabversionen der Android-App */
+            updateBeta: boolean;
         };
         Team: {
             id: string;

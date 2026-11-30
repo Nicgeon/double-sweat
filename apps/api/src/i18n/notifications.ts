@@ -19,6 +19,8 @@ export type NotificationType =
   | 'team_dissolved'
   | 'streak_milestone'
   | 'streak_broken'
+  | 'app_update'
+  | 'app_update_beta'
   | 'test';
 
 export type NotificationParams = Record<string, string | number>;
@@ -82,6 +84,15 @@ const TEMPLATES: Record<NotificationType, Record<Locale, Template>> = {
       `Die Serie ist gerissen: ${p.weeks} Wochen in Folge, diese Woche hat es nicht gereicht. Nächste Woche beginnt eine neue.`,
     en: (p) =>
       `The streak ended: ${p.weeks} weeks in a row, but this week fell short. A new one starts next week.`,
+  },
+  // Neue Version der Android-App (der Server hat eine APK bekommen); neutral, nur die Versionsnummer
+  app_update: {
+    de: (p) => `Version ${p.version} der App ist da. Tippe, um sie zu installieren.`,
+    en: (p) => `Version ${p.version} of the app is available. Tap to install it.`,
+  },
+  app_update_beta: {
+    de: (p) => `Vorabversion ${p.version} der App ist da. Tippe, um sie zu testen.`,
+    en: (p) => `Pre-release ${p.version} of the app is available. Tap to try it.`,
   },
   debt_created: {
     de: (p) =>

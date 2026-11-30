@@ -14,6 +14,8 @@
 #      von selbst, wenn die Secrets DS_UPDATE_TOKEN (und DS_UPDATE_URL oder DS_SERVER_URL) gesetzt sind.
 #   2. Kopieren auf dem Server-Rechner: docker cp in den Container (Standard "double-sweat", Daten unter /data).
 #      Abweichend: DS_CONTAINER=anderer-name   DS_APP_UPDATE_DIR=/pfad/im/container
+# Nach der letzten Datei sagt der Server den Nutzern der App per Mitteilung Bescheid (einmal je Version; Vorabversionen nur
+# denen, die sie in "Benachrichtigungen" eingeschaltet haben). Ohne Mitteilung: DS_UPDATE_ANNOUNCE=0.
 # Alte Versionen löscht der Server beim Hochladen selbst (APP_UPDATE_KEEP, Standard 3 je Variante); von Hand:
 #   docker exec -u root double-sweat rm /data/app-update/double-sweat-0.2.0.apk
 set -eu
@@ -24,7 +26,7 @@ RETRIES="${DS_UPDATE_RETRIES:-3}"
 WAIT="${DS_UPDATE_RETRY_WAIT:-10}"
 
 if [ "$#" -eq 0 ]; then
-  sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 fi
 
@@ -46,6 +48,7 @@ fi
 upload() {
   file="$1"
   name="$2"
+  announce="$3"
   sha="$(sha256sum "$file" | cut -d' ' -f1)"
   answer="$(mktemp)"
   try=1
@@ -54,10 +57,14 @@ upload() {
     code="$(curl -sS --max-time 600 -o "$answer" -w '%{http_code}' -X PUT "$URL/api/v1/app/updates/$name" \
       -H "Authorization: Bearer $DS_UPDATE_TOKEN" \
       -H "X-Checksum-Sha256: $sha" \
+      -H "X-Update-Announce: $announce" \
       -H "Content-Type: application/vnd.android.package-archive" \
       --data-binary "@$file" 2>/dev/null || true)"
     case "$code" in
       201)
+        # Der Server nennt, wie vielen Personen er Bescheid gegeben hat (nur nach der letzten Datei)
+        people="$(sed -n 's/.*"announced": *\([0-9][0-9]*\).*/\1/p' "$answer")"
+        [ "${people:-0}" -gt 0 ] && echo "Mitteilung über die neue Version an $people Person(en) geschickt."
         rm -f "$answer"
         return 0
         ;;
@@ -90,7 +97,9 @@ upload() {
   done
 }
 
+position=0
 for file in "$@"; do
+  position=$((position + 1))
   if [ ! -f "$file" ]; then
     echo "Die Datei gibt es nicht: $file" >&2
     exit 1
@@ -101,7 +110,10 @@ for file in "$@"; do
     exit 1
   fi
   if [ "$MODE" = http ]; then
-    upload "$file" "$name"
+    # Nur die letzte Datei löst die Mitteilung aus: Bis dahin ist alles oben (Standard- und FCM-Variante)
+    announce=0
+    [ "$position" -eq "$#" ] && [ "${DS_UPDATE_ANNOUNCE:-1}" != 0 ] && announce=1
+    upload "$file" "$name" "$announce"
   else
     docker cp "$file" "$CONTAINER:$DIR/$name"
   fi

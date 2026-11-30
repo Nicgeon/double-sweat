@@ -42,6 +42,9 @@ const DELIVERY: Record<NotificationType, DeliveryOptions> = {
   team_dissolved: { ttlSec: 86_400, urgency: 'normal' },
   streak_milestone: { ttlSec: 86_400, urgency: 'low' },
   streak_broken: { ttlSec: 86_400, urgency: 'normal' },
+  // Ein Update hat keine Eile; ein paar Tage Gültigkeit, falls das Handy aus war
+  app_update: { ttlSec: 259_200, urgency: 'low' },
+  app_update_beta: { ttlSec: 259_200, urgency: 'low' },
   test: { ttlSec: 60, urgency: 'high' },
 };
 

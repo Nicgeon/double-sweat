@@ -17,7 +17,7 @@
   type Key = keyof Prefs;
   type Device = { id: string; provider: string; deviceLabel: string | null; createdAt: number };
 
-  const ALL_ON: Prefs = { reminder: true, nudge: true, checkin: true, reaction: true, agreement: true, result: true, streak: true };
+  const ALL_ON: Prefs = { reminder: true, nudge: true, checkin: true, reaction: true, agreement: true, result: true, streak: true, update: true, updateBeta: false };
   const PROVIDER_NAMES: Record<string, string> = { webpush: 'Web Push', unifiedpush: 'UnifiedPush', fcm: 'FCM' };
 
   const partner = $derived(session.partner);
@@ -175,6 +175,17 @@
       <div class="ds-setting"><Toggle label={t('nset.agreement')} hint={t('nset.agreementHint', { name: partnerName })} bind:checked={prefs.agreement} onchange={(v) => save('agreement', v)} /></div>
     </div>
   </section>
+
+  <!-- Neue Versionen der App gibt es nur in der Android-App, und nur wenn der Server die APK bereitstellt -->
+  {#if NATIVE}
+    <section class="stack stack--tight" aria-labelledby="nset-app">
+      <h2 class="ds-overline" id="nset-app">{t('nset.groupApp')}</h2>
+      <div class="ds-card ds-card--flush">
+        <div class="ds-setting"><Toggle label={t('nset.update')} hint={t('nset.updateHint')} bind:checked={prefs.update} onchange={(v) => save('update', v)} /></div>
+        <div class="ds-setting"><Toggle label={t('nset.updateBeta')} hint={t('nset.updateBetaHint')} bind:checked={prefs.updateBeta} onchange={(v) => save('updateBeta', v)} /></div>
+      </div>
+    </section>
+  {/if}
 
   {#if devices.length > 0}
     <section class="stack stack--tight" aria-labelledby="nset-devices">

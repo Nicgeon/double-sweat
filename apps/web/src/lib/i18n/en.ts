@@ -486,6 +486,11 @@ export const en: Record<MessageKey, string> = {
   'nset.resultHint': 'Result on Monday, stakes owed and rewards earned.',
   'nset.agreement': 'Changes to the agreement',
   'nset.agreementHint': "{name}'s stake and reward, settlements.",
+  'nset.groupApp': 'App',
+  'nset.update': 'New app version',
+  'nset.updateHint': 'When your server provides a new app. Tapping opens the update.',
+  'nset.updateBeta': 'Include pre-releases',
+  'nset.updateBetaHint': 'For trying new features. They may have bugs.',
   'nset.saved': 'Saved.',
   'notifications.new': 'new',
 

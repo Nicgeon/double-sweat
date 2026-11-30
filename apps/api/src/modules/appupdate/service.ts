@@ -12,8 +12,12 @@ import {
 import { join } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import type { AppContext } from '../../context.js';
+import { notifications, pushSubscriptions, users } from '../../db/schema.js';
 import { AppError, badRequest } from '../../util/errors.js';
 import { compareSemVer, parseSemVer } from '../../util/semver.js';
+import { parsePrefs } from '../notifications/prefs.js';
 
 /** Eine APK im Update-Ordner des Servers, so wie die App sie zur Auswahl bekommt. */
 export interface ServerApk {
@@ -211,4 +215,50 @@ export async function saveApk(
   const saved = listApks(dir).find((a) => a.name === name);
   if (!saved) throw new AppError(500, 'internal', 'Die Datei lässt sich nicht speichern');
   return saved;
+}
+
+/**
+ * Sagt den Nutzern der Android-App Bescheid, dass es eine neue Version gibt: Mitteilung im Postfach und Push, einmal je
+ * Version und Person (die zweite Variante derselben Version und ein erneuter Lauf der Pipeline melden nichts noch einmal).
+ * Empfänger sind Konten mit Push über UnifiedPush oder FCM, also mit der App; Browser-Nutzer brauchen keine APK.
+ * Stabile Versionen gehen an alle, die die Einstellung "update" nicht abgeschaltet haben, Vorabversionen nur an die, die
+ * "updateBeta" eingeschaltet haben (sie bekommen sonst nicht einmal einen Postfach-Eintrag). Gibt die Zahl der
+ * benachrichtigten Personen zurück.
+ */
+export function announceApk(ctx: AppContext, apk: ServerApk): number {
+  const type = apk.prerelease ? 'app_update_beta' : 'app_update';
+  const setting = apk.prerelease ? 'updateBeta' : 'update';
+  const recipients = ctx.db
+    .selectDistinct({ id: pushSubscriptions.userId })
+    .from(pushSubscriptions)
+    .where(inArray(pushSubscriptions.provider, ['unifiedpush', 'fcm']))
+    .all();
+  let sent = 0;
+  for (const { id } of recipients) {
+    const user = ctx.db
+      .select({ notifyPrefs: users.notifyPrefs })
+      .from(users)
+      .where(eq(users.id, id))
+      .get();
+    if (!parsePrefs(user?.notifyPrefs)[setting]) continue;
+    const already = ctx.db
+      .select({ id: notifications.id })
+      .from(notifications)
+      .where(
+        and(
+          eq(notifications.userId, id),
+          inArray(notifications.type, ['app_update', 'app_update_beta']),
+          sql`json_extract(${notifications.dataJson}, '$.version') = ${apk.version}`,
+        ),
+      )
+      .get();
+    if (already) continue;
+    ctx.push.notify(id, {
+      type,
+      params: { version: apk.version },
+      data: { version: apk.version },
+    });
+    sent += 1;
+  }
+  return sent;
 }

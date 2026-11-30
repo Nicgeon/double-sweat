@@ -22,7 +22,7 @@ data class PushPayload(val type: String, val title: String, val body: String, va
             "nudge", "reminder", "checkin", "goal_reached", "reaction",
             "bet_set", "bet_changed", "reward_set", "debt_redeemed", "reward_received",
             "debt_created", "reward_earned", "week_result",
-            "streak_milestone", "streak_broken",
+            "streak_milestone", "streak_broken", "app_update", "app_update_beta",
             "partner_joined", "team_dissolved", "test",
         )
 

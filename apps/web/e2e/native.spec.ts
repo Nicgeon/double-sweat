@@ -677,6 +677,41 @@ test('Englisch: App-Update ist übersetzt', async ({ browser }) => {
   expect(problems).toEqual([]);
 });
 
+test('Benachrichtigungen: in der App gibt es die Einstellungen für neue App-Versionen, die Wahl bleibt', async ({
+  browser,
+}) => {
+  const { page, problems } = await appPage(browser);
+  await registerInApp(page);
+  await page.goto('/notifications/settings');
+  await expect(page.getByRole('heading', { name: 'App', exact: true })).toBeVisible();
+  const update = page.getByRole('switch', { name: 'Neue Version der App' });
+  const beta = page.getByRole('switch', { name: 'Auch Vorabversionen' });
+  // Stabile Versionen sind standardmäßig an, Vorabversionen nur auf Wunsch
+  await expect(update).toHaveAttribute('aria-checked', 'true');
+  await expect(beta).toHaveAttribute('aria-checked', 'false');
+  // Jede Wahl wird einzeln am Konto gespeichert: erst die Antwort des Servers abwarten, dann neu laden
+  const saved = () =>
+    page.waitForResponse((r) => r.url().endsWith('/api/v1/me') && r.request().method() === 'PATCH');
+  const afterBeta = saved();
+  await beta.click();
+  await afterBeta;
+  const afterUpdate = saved();
+  await update.click();
+  await expect(update).toHaveAttribute('aria-checked', 'false');
+  await afterUpdate;
+  // Beides steht am Konto und bleibt nach dem Neuladen
+  await page.reload();
+  await expect(page.getByRole('switch', { name: 'Auch Vorabversionen' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await expect(page.getByRole('switch', { name: 'Neue Version der App' })).toHaveAttribute(
+    'aria-checked',
+    'false',
+  );
+  expect(problems).toEqual([]);
+});
+
 test('Zurück-Knopf: erst Fenster zu, dann Unterseite zurück, Tab-Wurzel zu „Heute“, dort beenden', async ({
   browser,
 }) => {

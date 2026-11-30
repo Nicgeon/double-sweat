@@ -85,6 +85,9 @@ export function inboxLook(
       return { icon: 'flame', tone: 'done' };
     case 'streak_broken':
       return { icon: 'flame', tone: 'alert' };
+    case 'app_update':
+    case 'app_update_beta':
+      return { icon: 'download', tone: 'neutral' };
     case 'partner_joined':
       return { icon: 'users', tone: 'done' };
     case 'team_dissolved':

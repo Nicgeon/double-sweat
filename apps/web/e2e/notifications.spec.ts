@@ -68,6 +68,9 @@ test('Einstellungen: Schalter wirken sofort und bleiben, die Uhrzeit der Erinner
   await expect(page.getByRole('heading', { name: 'Erinnerungen' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Von Ben' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Woche und Abmachung' })).toBeVisible();
+  // Neue Versionen der App gibt es nur in der Android-App: im Browser fehlt die Gruppe
+  await expect(page.getByRole('heading', { name: 'App', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('switch', { name: 'Neue Version der App' })).toHaveCount(0);
 
   // Standard: alles an
   const nudge = page.getByRole('switch', { name: 'Anstupser' });

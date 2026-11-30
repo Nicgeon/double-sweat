@@ -11,6 +11,7 @@
     <string name="channel_agreement">Agreement changes</string>
     <string name="channel_result">Weekly result</string>
     <string name="channel_streak">Streak</string>
+    <string name="channel_update">App updates</string>
     <string name="channel_general">Other notifications</string>
     <string name="push_default_body">You have a new notification.</string>
     <string name="widget_small_desc">Streak and today’s check-in</string>

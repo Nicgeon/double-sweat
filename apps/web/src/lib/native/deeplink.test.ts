@@ -13,6 +13,7 @@ describe('parseOpenLink (Tipp auf eine Mitteilung)', () => {
       '/notifications',
       '/profile',
       '/profile/health',
+      '/profile/update',
       '/?photo=abc_12-X',
     ]) {
       expect(parseOpenLink(open(path))).toBe(path);

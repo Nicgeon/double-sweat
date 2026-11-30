@@ -492,6 +492,11 @@ export const de = {
   'nset.resultHint': 'Ergebnis am Montag, Schulden und verdiente Belohnungen.',
   'nset.agreement': 'Änderungen an der Abmachung',
   'nset.agreementHint': 'Einsatz und Belohnung von {name}, Einlösungen.',
+  'nset.groupApp': 'App',
+  'nset.update': 'Neue Version der App',
+  'nset.updateHint': 'Wenn dein Server eine neue App bereitstellt. Ein Tipp öffnet das Update.',
+  'nset.updateBeta': 'Auch Vorabversionen',
+  'nset.updateBetaHint': 'Zum Testen neuer Funktionen. Sie können Fehler haben.',
   'nset.saved': 'Gespeichert.',
   'notifications.new': 'neu',
 

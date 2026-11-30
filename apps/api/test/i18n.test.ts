@@ -113,6 +113,7 @@ describe('Mitteilungen in der Sprache des Empfängers', () => {
           myGoal: 3,
           theirs: 2,
           theirGoal: 3,
+          version: '0.3.0',
         });
         expect(title).toBe('Double Sweat');
         expect(body.length).toBeGreaterThan(5);

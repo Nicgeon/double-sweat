@@ -29,6 +29,8 @@ export const notificationPrefsSchema = z
     agreement: z.boolean().describe('Änderungen an Einsatz und Belohnung, Einlösungen'),
     result: z.boolean().describe('Wochenergebnis, Schulden und Belohnungen'),
     streak: z.boolean().describe('Serie: Meilensteine und gerissene Serie'),
+    update: z.boolean().describe('Neue Version der Android-App, wenn der Server sie bereitstellt'),
+    updateBeta: z.boolean().describe('Auch neue Vorabversionen der Android-App'),
   })
   .openapi('NotificationPrefs');
 

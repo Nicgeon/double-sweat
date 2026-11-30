@@ -19,6 +19,8 @@ class NotifierChannelTest {
         }
         assertEquals("streak", Notifier.channelOf("streak_milestone"))
         assertEquals("streak", Notifier.channelOf("streak_broken"))
+        assertEquals("update", Notifier.channelOf("app_update"))
+        assertEquals("update", Notifier.channelOf("app_update_beta"))
     }
 
     @Test

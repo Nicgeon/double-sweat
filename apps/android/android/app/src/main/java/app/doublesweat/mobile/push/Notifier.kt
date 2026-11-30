@@ -27,6 +27,7 @@ object Notifier {
     private const val CHANNEL_AGREEMENT = "agreement"
     private const val CHANNEL_RESULT = "result"
     private const val CHANNEL_STREAK = "streak"
+    private const val CHANNEL_UPDATE = "update"
     private const val CHANNEL_GENERAL = "general"
 
     fun ensureChannels(context: Context) {
@@ -42,6 +43,8 @@ object Notifier {
                 NotificationChannel(CHANNEL_AGREEMENT, context.getString(R.string.channel_agreement), NotificationManager.IMPORTANCE_DEFAULT),
                 NotificationChannel(CHANNEL_RESULT, context.getString(R.string.channel_result), NotificationManager.IMPORTANCE_DEFAULT),
                 NotificationChannel(CHANNEL_STREAK, context.getString(R.string.channel_streak), NotificationManager.IMPORTANCE_LOW),
+                // Ein Update hat keine Eile: leise
+                NotificationChannel(CHANNEL_UPDATE, context.getString(R.string.channel_update), NotificationManager.IMPORTANCE_LOW),
                 NotificationChannel(CHANNEL_GENERAL, context.getString(R.string.channel_general), NotificationManager.IMPORTANCE_DEFAULT),
             ),
         )
@@ -93,6 +96,7 @@ object Notifier {
         "bet_set", "bet_changed", "reward_set", "debt_redeemed", "reward_received" -> CHANNEL_AGREEMENT
         "debt_created", "reward_earned", "week_result" -> CHANNEL_RESULT
         "streak_milestone", "streak_broken" -> CHANNEL_STREAK
+        "app_update", "app_update_beta" -> CHANNEL_UPDATE
         else -> CHANNEL_GENERAL
     }
 }

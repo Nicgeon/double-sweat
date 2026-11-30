@@ -10,7 +10,8 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createCouple, createTestEnv } from './helpers.js';
+import { createCouple, createTestEnv, type TestClient } from './helpers.js';
+import { newDevice, pushEnv, startPushServer } from './push-helpers.js';
 
 /** Ein Server mit einem Update-Ordner, in dem die angegebenen Dateien liegen (Name → Inhalt). */
 function serverWith(files: Record<string, string | Buffer>) {
@@ -306,5 +307,165 @@ describe('App-Update: Hochladen durch die Release-Pipeline', () => {
         .status;
     }
     expect(last).toBe(429);
+  });
+});
+
+describe('App-Update: Mitteilung über eine neue Version', () => {
+  const TOKEN = 'b'.repeat(40);
+  const apk = (fill = 7) =>
+    Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.alloc(1996, fill)]);
+
+  /** Server mit Push-Dienst und Update-Ordner; Anna und Ben haben die App (UnifiedPush), Carla nutzt nur den Browser. */
+  async function setup() {
+    const push = await startPushServer();
+    const dir = mkdtempSync(join(tmpdir(), 'ds-announce-'));
+    const env = pushEnv({ env: { APP_UPDATE_DIR: dir, APP_UPDATE_TOKEN: TOKEN } });
+    const { anna, ben } = await createCouple(env);
+    await anna.post('/push/subscriptions', {
+      provider: 'unifiedpush',
+      endpoint: `${push.base}/anna`,
+    });
+    await ben.post('/push/subscriptions', {
+      provider: 'unifiedpush',
+      endpoint: `${push.base}/ben`,
+    });
+    const carla = env.client({ ip: '203.0.113.99' });
+    await carla.registerFounder('carla@example.org', 'Carla');
+    const browser = newDevice(`${push.base}/carla`);
+    await carla.post('/push/subscriptions', {
+      provider: 'webpush',
+      endpoint: browser.endpoint,
+      keys: browser.keys,
+    });
+    const upload = async (
+      name: string,
+      headers: Record<string, string> = { 'x-update-announce': '1' },
+    ) => {
+      const res = await env.app.request(`/api/v1/app/updates/${name}`, {
+        method: 'PUT',
+        headers: { authorization: `Bearer ${TOKEN}`, ...headers },
+        body: new Uint8Array(apk(name.length)),
+      });
+      await env.ctx.idle();
+      return { status: res.status, body: (await res.json()) as { announced: number } };
+    };
+    const types = async (who: TestClient) =>
+      ((await who.get('/notifications')).body.notifications as { type: string }[]).map(
+        (n) => n.type,
+      );
+    return { push, env, anna, ben, carla, upload, types };
+  }
+
+  it('eine neue stabile Version geht als Mitteilung an die Nutzer der App, nicht an Browser-Nutzer', async () => {
+    const t = await setup();
+    try {
+      const res = await t.upload('double-sweat-0.3.0.apk');
+      expect(res.status).toBe(201);
+      expect(res.body.announced).toBe(2);
+      for (const who of [t.anna, t.ben]) {
+        const inbox = (await who.get('/notifications')).body.notifications as {
+          type: string;
+          body: string;
+          link: string;
+          data: { version: string };
+        }[];
+        expect(inbox).toHaveLength(1);
+        expect(inbox[0]).toMatchObject({
+          type: 'app_update',
+          link: '/profile/update',
+          data: { version: '0.3.0' },
+        });
+        expect(inbox[0]?.body).toContain('Version 0.3.0');
+      }
+      expect(await t.types(t.carla)).toEqual([]);
+      // Push: an Anna und Ben, nicht an Carlas Browser
+      expect(t.push.requests.map((r) => r.path).sort()).toEqual(['/anna', '/ben']);
+    } finally {
+      await t.push.close();
+    }
+  });
+
+  it('nur wenn die Pipeline es verlangt (Kopfzeile), und nur für die neueste Version', async () => {
+    const t = await setup();
+    try {
+      expect((await t.upload('double-sweat-0.3.0.apk', {})).body.announced).toBe(0); // ohne Kopfzeile
+      expect(await t.types(t.anna)).toEqual([]);
+      await t.upload('double-sweat-0.4.0.apk');
+      expect(await t.types(t.anna)).toEqual(['app_update']);
+      // Eine ältere Version erneut hochladen (alter Lauf) meldet nichts
+      expect((await t.upload('double-sweat-0.3.0.apk')).body.announced).toBe(0);
+      expect(await t.types(t.anna)).toEqual(['app_update']);
+    } finally {
+      await t.push.close();
+    }
+  });
+
+  it('einmal je Version: die zweite Variante und ein erneuter Lauf melden nichts noch einmal, die nächste Version schon', async () => {
+    const t = await setup();
+    try {
+      expect((await t.upload('double-sweat-0.3.0-fcm.apk')).body.announced).toBe(2);
+      expect((await t.upload('double-sweat-0.3.0.apk')).body.announced).toBe(0); // dieselbe Version, andere Variante
+      expect((await t.upload('double-sweat-0.3.0.apk')).body.announced).toBe(0); // erneuter Lauf
+      expect(await t.types(t.ben)).toEqual(['app_update']);
+      expect((await t.upload('double-sweat-0.3.1.apk')).body.announced).toBe(2);
+      expect(await t.types(t.ben)).toEqual(['app_update', 'app_update']);
+    } finally {
+      await t.push.close();
+    }
+  });
+
+  it('Vorabversionen kommen nur bei denen an, die sie eingeschaltet haben; ohne Wunsch nicht einmal im Postfach', async () => {
+    const t = await setup();
+    try {
+      await t.ben.patch('/me', { notifications: { updateBeta: true } });
+      const res = await t.upload('double-sweat-0.4.0-rc.1.apk');
+      expect(res.body.announced).toBe(1);
+      expect(await t.types(t.anna)).toEqual([]);
+      const inbox = (await t.ben.get('/notifications')).body.notifications as {
+        type: string;
+        body: string;
+      }[];
+      expect(inbox.map((n) => n.type)).toEqual(['app_update_beta']);
+      expect(inbox[0]?.body).toContain('Vorabversion 0.4.0-rc.1');
+      expect(t.push.requests.map((r) => r.path)).toEqual(['/ben']);
+    } finally {
+      await t.push.close();
+    }
+  });
+
+  it('wer "Neue Version der App" abgeschaltet hat, bekommt nichts, auch nicht im Postfach', async () => {
+    const t = await setup();
+    try {
+      await t.anna.patch('/me', { notifications: { update: false } });
+      expect((await t.upload('double-sweat-0.3.0.apk')).body.announced).toBe(1);
+      expect(await t.types(t.anna)).toEqual([]);
+      expect(await t.types(t.ben)).toEqual(['app_update']);
+      expect(t.push.requests.map((r) => r.path)).toEqual(['/ben']);
+    } finally {
+      await t.push.close();
+    }
+  });
+
+  it('ein abgelehnter Upload kündigt nichts an', async () => {
+    const t = await setup();
+    try {
+      const res = await t.env.app.request('/api/v1/app/updates/double-sweat-0.3.0.apk', {
+        method: 'PUT',
+        headers: { authorization: 'Bearer falsch', 'x-update-announce': '1' },
+        body: new Uint8Array(apk()),
+      });
+      expect(res.status).toBe(401);
+      const bad = await t.env.app.request('/api/v1/app/updates/double-sweat-0.3.0.apk', {
+        method: 'PUT',
+        headers: { authorization: `Bearer ${TOKEN}`, 'x-update-announce': '1' },
+        body: 'keine APK',
+      });
+      expect(bad.status).toBe(400);
+      await t.env.ctx.idle();
+      expect(await t.types(t.anna)).toEqual([]);
+      expect(t.push.requests).toHaveLength(0);
+    } finally {
+      await t.push.close();
+    }
   });
 });

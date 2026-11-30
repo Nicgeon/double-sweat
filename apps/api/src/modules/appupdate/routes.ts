@@ -8,7 +8,7 @@ import { clientIp } from '../../security/client-ip.js';
 import { safeEqual } from '../../security/tokens.js';
 import { AppError, notFound, tooManyRequests, unauthorized } from '../../util/errors.js';
 import { HOUR } from '../../util/time.js';
-import { listApks, openApk, saveApk } from './service.js';
+import { announceApk, listApks, openApk, saveApk } from './service.js';
 
 const apkSchema = z
   .object({
@@ -100,8 +100,8 @@ export function appUpdateRoutes(ctx: AppContext): OpenAPIHono<AppEnv> {
     if (!given || !safeEqual(given, token)) throw unauthorized();
 
     const max = ctx.config.appUpdateMaxBytes;
-    const announced = Number(c.req.header('content-length'));
-    if (Number.isFinite(announced) && announced > max) {
+    const declared = Number(c.req.header('content-length'));
+    if (Number.isFinite(declared) && declared > max) {
       throw new AppError(413, 'payload_too_large', 'Anfrage zu groß');
     }
     const body = c.req.raw.body;
@@ -111,8 +111,15 @@ export function appUpdateRoutes(ctx: AppContext): OpenAPIHono<AppEnv> {
       keep: ctx.config.appUpdateKeep,
       sha256: c.req.header('x-checksum-sha256') || undefined,
     });
-    ctx.log.info('app_update_uploaded', { name: apk.name, size: apk.size });
-    return c.json({ apk }, 201);
+    // Die Pipeline schickt die Kopfzeile bei der letzten Datei eines Laufs mit ("alles ist oben"), dann geht die Mitteilung
+    // an die Nutzer. Nur die neueste Version wird angekündigt: Ein erneuter Upload einer alten ändert nichts.
+    const newest = listApks(ctx.config.appUpdateDir)[0];
+    const announced =
+      c.req.header('x-update-announce') === '1' && newest?.version === apk.version
+        ? announceApk(ctx, apk)
+        : 0;
+    ctx.log.info('app_update_uploaded', { name: apk.name, size: apk.size, announced });
+    return c.json({ apk, announced }, 201);
   });
 
   return app;
