@@ -152,6 +152,20 @@ Wochenziel und lade deinen Partner über **Heute → Einladen** (Starthilfe) ein
 Anmeldung; hat er schon ein Konto, kommt er nach der Anmeldung zurück zur Einladung. Auf dem Handy lässt sich die
 Seite über das Browser-Menü als App installieren („Zum Startbildschirm“).
 
+**Team gründen oder beitreten.** Die Registrierung beginnt mit der Wahl „Team gründen“ oder „Team beitreten“. Wer
+eingeladen wurde, öffnet entweder den Einladungslink oder wählt „Team beitreten“ (auch „Mit Einladungscode beitreten“ auf
+der Anmeldeseite) und tippt den Code ein, den ihm der Partner geschickt hat. Der Code wird gleich geprüft, groß, klein
+und mit oder ohne Striche getippt. Auf Servern mit `SIGNUP_MODE=invite-only` gibt es nur den Beitritt; Konten ohne Team
+(etwa nach dem Auflösen) fragt die App nach dem Code oder bietet ein neues Team an.
+
+**Einrichtung auf dem Gerät (Android-App).** Nach einer frischen Installation fragt die App nach der Anmeldung **einmal**
+nach den Dingen, die ein Handy braucht: **Mitteilungen** (Erlaubnis und Weg: UnifiedPush-App oder FCM) und
+**Health Connect** (Trainings als Check-in-Vorschlag). Jeder Schritt lässt sich mit „Später“ überspringen und steht danach
+unter _Profil_ bereit. Was auf dem Gerät schon eingerichtet ist, wird nicht noch einmal gefragt; den Schritt Health
+Connect gibt es nur, wenn Health Connect auf dem Gerät vorhanden ist, den Schritt Mitteilungen nur, wenn der Server Push
+anbietet. Der Vermerk „erledigt“ gehört dem Gerät und verschwindet mit der Installation: Wer sich auf demselben Gerät mit
+einem anderen Konto anmeldet, wird nicht noch einmal gefragt. Im Browser gibt es die Einrichtung nicht.
+
 Dieselben Schritte gehen auch direkt über die API. Team gründen (mit dem Setup-Token):
 
 ```bash
@@ -374,7 +388,7 @@ installierst die fertige APK aus den GitHub-Releases oder baust sie selbst.
    Version mit "rc" im Namen ist eine Vorabversion zum Testen).
 2. Auf dem Handy öffnen und "Unbekannte Apps installieren" für den Browser oder Dateimanager erlauben, den Android
    dabei nennt. Installieren.
-3. App öffnen, die Adresse deines Servers eintragen (`https://…`) und anmelden. Deinen Server brauchst du vorher
+3. App öffnen, die Adresse deines Servers eintragen (`https://…`) und anmelden oder ein Team gründen oder beitreten; danach fragt die App einmal nach Mitteilungen und Health Connect ([Erste Schritte](#erste-schritte)). Deinen Server brauchst du vorher
    (siehe [Schnellstart](#schnellstart-mit-docker)); die App und die Version deines Servers müssen zusammenpassen.
 4. **Prüfen (empfohlen).** Jedes Release nennt die SHA-256-Prüfsumme der Datei (`sha256sum double-sweat-<Version>.apk`
    muss sie ergeben) und den SHA-256-Fingerabdruck des Signaturzertifikats
@@ -577,7 +591,7 @@ Trainingsarten aus Health Connect); Android Lint ohne
 Fehler; das Release wird beim Bauen mit `apksigner` geprüft.
 
 **Was noch nicht geprüft ist (bitte auf deinem Gerät testen).** Hier gibt es keinen Emulator und kein Handy.
-Ungetestet sind deshalb: Live-Kamera und Selfie auf dem Handy (neu: Autofokus, Zoom, Belichtung; die Regler sind gegen eine vorgespielte Handykamera getestet, nicht gegen die echte), Safe-Area/Statusleiste auf deinem Handy, Push über ntfy (Anmeldung beim
+Ungetestet sind deshalb: die Einrichtung nach einer frischen Installation auf dem Handy (die echten Erlaubnisfenster von Android und Health Connect; der Ablauf ist mit vorgespielten Antworten getestet), Live-Kamera und Selfie auf dem Handy (neu: Autofokus, Zoom, Belichtung; die Regler sind gegen eine vorgespielte Handykamera getestet, nicht gegen die echte), Safe-Area/Statusleiste auf deinem Handy, Push über ntfy (Anmeldung beim
 Verteiler und Benachrichtigung), Push über FCM mit echten Google-Servern (die Serverseite ist gegen einen
 nachgebauten FCM-Dienst getestet, die Entschlüsselung gegen den Beispielwert aus RFC 8291), Deep-Links aus einem Mail- oder Chat-Programm, Teilen-Menü beim Export,
 Tastatur-Verhalten in den Formularen (etwa die feste Leiste im Check-in), der Zurück-Knopf des Handys, Health Connect

@@ -180,6 +180,26 @@ export const de = {
   'joinLink.connect': 'Verbinden',
 
   // Kein Team
+  'start.label': 'Wie möchtest du starten?',
+  'start.create': 'Team gründen',
+  'start.join': 'Team beitreten',
+  'start.joinWithCode': 'Mit Einladungscode beitreten',
+  'start.joinDocTitle': 'Team beitreten',
+  'start.joinTitle': 'Team beitreten.',
+  'start.joinLead': 'Gib den Einladungscode ein, den dein Partner dir geschickt hat.',
+  'setup.progress': 'Schritt {n} von {total}',
+  'setup.next': 'Weiter',
+  'setup.later': 'Später',
+  'setup.laterHint': 'Du findest beides jederzeit unter Profil.',
+  'setup.notifTitle': 'Mitteilungen erhalten',
+  'setup.notifLead':
+    'Double Sweat erinnert dich abends ans Training und sagt dir, wenn dein Partner eingecheckt hat. Jede Art lässt sich einzeln abschalten.',
+  'setup.notifPrivacy': 'Die Texte bleiben kurz und neutral: kein Betrag, keine Trainingsart.',
+  'setup.notifAllow': 'Mitteilungen erlauben',
+  'setup.healthTitle': 'Trainings aus Health Connect',
+  'setup.healthLead':
+    'Die App kann Trainings deiner Uhr oder Fitness-App als Check-in vorschlagen: Du tippst, und die Sportart ist gewählt.',
+  'setup.healthConnect': 'Mit Health Connect verbinden',
   'noTeam.title': 'Du bist noch in keinem Team.',
   'noTeam.lead': 'Gib den Einladungscode deines Partners ein.',
   'noTeam.leadCreate': 'Gib den Einladungscode deines Partners ein oder gründe ein neues Team.',

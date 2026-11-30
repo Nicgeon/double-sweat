@@ -176,6 +176,26 @@ export const en: Record<MessageKey, string> = {
   'joinLink.connect': 'Connect',
 
   // No team
+  'start.label': 'How do you want to start?',
+  'start.create': 'Create a team',
+  'start.join': 'Join a team',
+  'start.joinWithCode': 'Join with an invite code',
+  'start.joinDocTitle': 'Join a team',
+  'start.joinTitle': 'Join a team.',
+  'start.joinLead': 'Enter the invite code your partner sent you.',
+  'setup.progress': 'Step {n} of {total}',
+  'setup.next': 'Continue',
+  'setup.later': 'Later',
+  'setup.laterHint': 'You can find both any time under Profile.',
+  'setup.notifTitle': 'Get notifications',
+  'setup.notifLead':
+    'Double Sweat reminds you in the evening to work out and tells you when your partner has checked in. Every kind can be switched off on its own.',
+  'setup.notifPrivacy': 'The texts stay short and neutral: no amount, no workout type.',
+  'setup.notifAllow': 'Allow notifications',
+  'setup.healthTitle': 'Workouts from Health Connect',
+  'setup.healthLead':
+    'The app can suggest workouts from your watch or fitness app as a check-in: you tap, and the workout type is chosen.',
+  'setup.healthConnect': 'Connect Health Connect',
   'noTeam.title': 'You are not in a team yet.',
   'noTeam.lead': 'Enter your partner’s invitation code.',
   'noTeam.leadCreate': 'Enter your partner’s invitation code or create a new team.',

@@ -9,7 +9,14 @@ import { Api, nextIp, PASSWORD, SETUP_TOKEN, uniqueEmail } from './helpers';
 // (Speicher = localStorage). Die Live-Kamera ist dieselbe wie im Browser (Fake-Kamera von Chromium).
 // Geprüft wird die Logik der App, nicht das Gerät.
 
-async function appPage(browser: import('@playwright/test').Browser) {
+/**
+ * Frisch installierte App im Browser. Die Einrichtung (Mitteilungen, Health Connect) wird in allen Tests als erledigt
+ * vermerkt, damit sie nicht zwischen jeden Ablauf tritt; `setup: true` lässt sie wie auf einem frischen Gerät erscheinen.
+ */
+async function appPage(
+  browser: import('@playwright/test').Browser,
+  options: { setup?: boolean } = {},
+) {
   const context = await browser.newContext({
     baseURL: APP_BASE,
     viewport: { width: 390, height: 844 },
@@ -32,6 +39,7 @@ async function appPage(browser: import('@playwright/test').Browser) {
       console.error(`CSP: ${e.violatedDirective} ${e.blockedURI}`),
     );
   });
+  if (!options.setup) await page.addInitScript(() => localStorage.setItem('ds_device_setup', '1'));
   return { context, page, problems };
 }
 
@@ -712,6 +720,98 @@ test('Benachrichtigungen: in der App gibt es die Einstellungen für neue App-Ver
   expect(problems).toEqual([]);
 });
 
+// ----- Einrichtung auf einem frisch installierten Gerät -----
+
+test('Frisches Gerät: erst Mitteilungen, dann Health Connect, beides lässt sich überspringen, danach nie wieder gefragt', async ({
+  browser,
+}) => {
+  const { page, problems } = await appPage(browser, { setup: true });
+  await fakeHealth(page, { availability: 'available', granted: false, sessions: [] });
+  await registerOnly(page);
+
+  const setup = page.getByRole('dialog', { name: 'Mitteilungen erhalten' });
+  await expect(setup).toBeVisible();
+  await expect(setup).toContainText('Schritt 1 von 2');
+  await expect(setup).toContainText('Double Sweat erinnert dich abends');
+  // Solange die Einrichtung läuft, gibt es die Navigation noch nicht
+  await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toHaveCount(0);
+  await setup.getByRole('button', { name: 'Später' }).click();
+
+  const health = page.getByRole('dialog', { name: 'Trainings aus Health Connect' });
+  await expect(health).toContainText('Schritt 2 von 2');
+  await health.getByRole('button', { name: 'Mit Health Connect verbinden' }).click();
+  // Erlaubnis erteilt (vorgespielt): weiter zur App, Health Connect ist eingeschaltet
+  await expect(page.getByRole('heading', { name: 'Heute', level: 1 })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect((await healthState(page)).granted).toBe(true);
+  await page.goto('/profile');
+  await expect(page.getByRole('main').getByRole('link', { name: /^Health Connect/ })).toContainText(
+    'Trainings als Vorschlag',
+  );
+
+  // Der Vermerk gehört dem Gerät: auch nach dem Neuladen kommt nichts mehr
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Profil', level: 1 })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
+test('Frisches Gerät: wird die Erlaubnis für Mitteilungen verweigert, steht der Grund da und es geht weiter', async ({
+  browser,
+}) => {
+  const { page, problems } = await appPage(browser, { setup: true });
+  // Ohne Health Connect auf dem Gerät gibt es nur den Schritt Mitteilungen (der Browser meldet keine Erlaubnis)
+  await registerOnly(page);
+  const setup = page.getByRole('dialog', { name: 'Mitteilungen erhalten' });
+  await expect(setup).toContainText('Schritt 1 von 1');
+  await setup.getByRole('button', { name: 'Mitteilungen erlauben' }).click();
+  await expect(setup.getByText(/Die Erlaubnis wurde abgelehnt/)).toBeVisible();
+  // Nach einem Versuch heißt der Knopf "Weiter" und "Später" entfällt
+  await expect(setup.getByRole('button', { name: 'Später' })).toHaveCount(0);
+  await setup.getByRole('button', { name: 'Weiter' }).click();
+  await expect(page.getByRole('heading', { name: 'Heute', level: 1 })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Heute', level: 1 })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
+test('Frisches Gerät: was schon eingerichtet ist, wird nicht gefragt (Health Connect an → nur Mitteilungen)', async ({
+  browser,
+}) => {
+  const { page, problems } = await appPage(browser, { setup: true });
+  await fakeHealth(page, { availability: 'available', granted: true, sessions: [] });
+  await page.addInitScript(() => localStorage.setItem('ds_health', '1'));
+  await registerOnly(page);
+  const setup = page.getByRole('dialog', { name: 'Mitteilungen erhalten' });
+  await expect(setup).toContainText('Schritt 1 von 1');
+  await setup.getByRole('button', { name: 'Später' }).click();
+  await expect(page.getByRole('heading', { name: 'Heute', level: 1 })).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('Frisches Gerät: nach dem Überspringen kommt die Einrichtung auch nach Abmelden und erneutem Anmelden nicht wieder', async ({
+  browser,
+}) => {
+  // Der Vermerk gehört dem Gerät, nicht dem Konto
+  const { page, problems } = await appPage(browser, { setup: true });
+  const email = await registerOnly(page);
+  await page
+    .getByRole('dialog', { name: 'Mitteilungen erhalten' })
+    .getByRole('button', { name: 'Später' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Heute', level: 1 })).toBeVisible();
+  await page.goto('/profile');
+  await page.getByRole('button', { name: 'Abmelden' }).click();
+  await expect(page.getByRole('heading', { name: 'Willkommen zurück.' })).toBeVisible();
+  await page.getByLabel('E-Mail').fill(email);
+  await page.getByLabel('Passwort').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Anmelden' }).click();
+  await expect(page.getByRole('heading', { name: 'Heute', level: 1 })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
 test('Zurück-Knopf: erst Fenster zu, dann Unterseite zurück, Tab-Wurzel zu „Heute“, dort beenden', async ({
   browser,
 }) => {
@@ -769,14 +869,19 @@ test('Zurück-Knopf: erst Fenster zu, dann Unterseite zurück, Tab-Wurzel zu „
 });
 
 /** Gründet in der App ein Team (wie die Tests oben) und wartet auf „Heute“. */
-async function registerInApp(page: Page) {
+async function registerOnly(page: Page) {
+  const email = uniqueEmail('anna');
   await connect(page);
   await page.getByRole('link', { name: 'Neues Team gründen' }).click();
   await page.getByLabel('Anzeigename').fill('Anna');
-  await page.getByLabel('E-Mail').fill(uniqueEmail('anna'));
+  await page.getByLabel('E-Mail').fill(email);
   await page.getByLabel('Passwort').fill(PASSWORD);
   await page.getByLabel('Setup-Token').fill(SETUP_TOKEN);
   await page.getByRole('button', { name: 'Team gründen' }).click();
+  return email;
+}
+async function registerInApp(page: Page) {
+  await registerOnly(page);
   await expect(page.getByRole('heading', { name: 'Heute', level: 1 })).toBeVisible();
 }
 

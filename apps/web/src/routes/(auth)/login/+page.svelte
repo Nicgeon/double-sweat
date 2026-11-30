@@ -55,5 +55,6 @@
     <Button type="submit" size="lg" loading={busy}>{t('login.submit')}</Button>
     {#if session.health?.features.mail}<Button variant="ghost" href="/forgot">{t('login.forgot')}</Button>{/if}
     {#if canRegister}<Button variant="ghost" href="/register">{t('login.newTeam')}</Button>{/if}
+    {#if session.health && session.health.signup.mode !== 'closed'}<Button variant="ghost" href="/join">{t('start.joinWithCode')}</Button>{/if}
   </div>
 </form>

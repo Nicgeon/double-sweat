@@ -6,6 +6,7 @@
   import Button from '#lib/components/Button.svelte';
   import ColorPicker from '#lib/components/ColorPicker.svelte';
   import Field from '#lib/components/Field.svelte';
+  import Segmented from '#lib/components/Segmented.svelte';
   import { session } from '#lib/state/session.svelte.ts';
   import { browserTimezone } from '#lib/util/next.ts';
 
@@ -15,6 +16,7 @@
   let teamName = $state(t('common.defaultTeamName'));
   let setupToken = $state('');
   let color = $state<PartnerColor>('ember');
+  let start = $state<'create' | 'join'>('create');
   let error = $state<string | null>(null);
   let busy = $state(false);
 
@@ -52,9 +54,16 @@
   <Banner tone="info" title={t('register.closedBannerTitle')}>
     {t('register.closedBody')}
   </Banner>
+  {#if mode !== 'closed'}<Button href="/join">{t('start.joinWithCode')}</Button>{/if}
   <Button variant="secondary" href="/login">{t('common.toLogin')}</Button>
 {:else}
   <h1 class="auth__title">{t('register.title')}</h1>
+  <Segmented
+    label={t('start.label')}
+    options={[{ value: 'create', label: t('start.create') }, { value: 'join', label: t('start.join') }]}
+    bind:value={start}
+    onchange={(v) => v === 'join' && void goto('/join')}
+  />
   <p class="auth__lead">{t('register.lead')}</p>
   {#if error}<Banner tone="error">{error}</Banner>{/if}
   <form class="form" onsubmit={submit}>

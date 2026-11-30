@@ -5,10 +5,12 @@
   import { page } from '$app/state';
   import BetGate from '#lib/components/BetGate.svelte';
   import CheckinFab from '#lib/components/CheckinFab.svelte';
+  import DeviceSetup from '#lib/components/DeviceSetup.svelte';
   import Logo from '#lib/components/Logo.svelte';
   import NavBar, { type NavItem } from '#lib/components/NavBar.svelte';
   import NoTeam from '#lib/components/NoTeam.svelte';
   import { NATIVE } from '#lib/native/flag.ts';
+  import { onboarding } from '#lib/state/onboarding.svelte.ts';
   import { session } from '#lib/state/session.svelte.ts';
   import { todayStore } from '#lib/state/today.svelte.ts';
   import { updateStore } from '#lib/state/update.svelte.ts';
@@ -87,6 +89,9 @@
   {:else if !todayStore.settled}
     <!-- Erst wenn der Stand da ist, steht fest, ob die Person zuerst ihren Einsatz festlegen muss -->
     <div class="ds-sr" role="status">{t('common.loading')}</div>
+  {:else if onboarding.needed}
+    <!-- Frisch installierte App: einmal nach Mitteilungen und Health Connect fragen, bevor es weitergeht -->
+    <DeviceSetup />
   {:else if todayStore.dashboard?.betRequired}
     <BetGate partnerName={todayStore.partner?.displayName} partnerBet={todayStore.dashboard.partnerBet} previous={todayStore.dashboard.bet} />
   {:else}
